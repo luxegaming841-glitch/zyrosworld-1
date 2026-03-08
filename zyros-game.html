@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZyrosWorld</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
+:root{--z:#00FFB3;--gold:#FFD700;--red:#FF4D6D;--purple:#A855F7;--blue:#3B82F6;--dark:#050509;--panel:rgba(12,12,24,0.97);--border:rgba(0,255,179,0.25);}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--dark);color:#fff;font-family:'Rajdhani',sans-serif;height:100vh;overflow:hidden;display:flex;flex-direction:column;}
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+#topbar{position:relative;z-index:10;display:flex;justify-content:space-between;align-items:center;padding:8px 16px;background:rgba(5,5,15,0.98);border-bottom:1.5px solid var(--border);flex-shrink:0;}
+#game-title{font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;color:var(--z);text-shadow:0 0 20px rgba(0,255,179,0.7);letter-spacing:3px;}
+.top-right{display:flex;align-items:center;gap:12px;}
+#zyros-counter{display:flex;align-items:center;gap:8px;background:rgba(0,255,179,0.07);border:1.5px solid var(--border);border-radius:30px;padding:5px 14px;cursor:pointer;transition:.2s;}
+#zyros-counter:hover{background:rgba(0,255,179,0.14);box-shadow:0 0 18px rgba(0,255,179,0.25);}
+.zcoin{width:28px;height:28px;flex-shrink:0;}
+#zyros-amount{font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;color:var(--z);min-width:60px;text-align:right;}
+.top-stat{font-family:'Orbitron',monospace;font-size:0.68rem;color:rgba(255,255,255,0.35);text-align:center;}
+.top-stat span{display:block;color:var(--z);font-size:0.82rem;}
+#main{position:relative;z-index:5;display:flex;flex:1;gap:10px;padding:10px;overflow:hidden;}
+#levels-panel{width:198px;flex-shrink:0;display:flex;flex-direction:column;gap:5px;overflow-y:auto;padding-right:3px;}
+#levels-panel::-webkit-scrollbar{width:3px;}
+#levels-panel::-webkit-scrollbar-thumb{background:var(--z);border-radius:2px;}
+.section-label{font-family:'Orbitron',monospace;font-size:0.6rem;color:rgba(255,255,255,0.22);letter-spacing:2px;padding:4px 2px 2px;}
+.level-card{background:var(--panel);border:1.5px solid rgba(0,255,179,0.11);border-radius:10px;padding:9px 10px;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+.level-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--z),transparent);opacity:0;transition:.3s;}
+.level-card.active::before{opacity:1;}
+.level-card.active{border-color:rgba(0,255,179,0.42);background:rgba(0,255,179,0.055);box-shadow:0 0 14px rgba(0,255,179,0.07);}
+.level-card.locked{opacity:0.44;cursor:not-allowed;}
+.level-card:not(.locked):not(.active):hover{border-color:rgba(0,255,179,0.32);transform:translateX(2px);}
+.lv-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;}
+.lv-num{font-family:'Orbitron',monospace;font-size:0.62rem;font-weight:700;color:var(--z);}
+.lv-icon{font-size:1rem;}
+.lv-name{font-size:0.7rem;color:#fff;font-weight:600;margin-bottom:1px;}
+.lv-desc{font-size:0.62rem;color:rgba(255,255,255,0.45);line-height:1.3;}
+.lv-cost{display:flex;align-items:center;gap:3px;margin-top:4px;font-family:'Orbitron',monospace;font-size:0.58rem;color:var(--gold);}
+.lv-timer{font-size:0.56rem;background:rgba(255,77,109,0.13);border:1px solid rgba(255,77,109,0.28);color:var(--red);border-radius:3px;padding:1px 4px;margin-top:2px;display:inline-block;}
+.lock-icon{position:absolute;bottom:7px;right:8px;font-size:.9rem;opacity:0.3;}
+#game-area{flex:1;background:var(--panel);border:1.5px solid var(--border);border-radius:14px;display:flex;flex-direction:column;overflow:hidden;position:relative;}
+#game-header{padding:9px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+#cur-icon{font-size:1.2rem;}
+#cur-name{font-family:'Orbitron',monospace;font-size:0.82rem;color:var(--z);}
+#cur-hint{margin-left:auto;font-size:0.62rem;color:rgba(255,255,255,0.3);}
+#xp-bar-wrap{padding:5px 12px;border-bottom:1px solid rgba(255,255,255,0.035);flex-shrink:0;}
+.xp-row{display:flex;justify-content:space-between;font-size:0.58rem;color:rgba(255,255,255,0.3);margin-bottom:2px;}
+.xp-bar{height:3px;background:rgba(255,255,255,0.06);border-radius:2px;overflow:hidden;}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--z),#00c88a);border-radius:2px;transition:width .4s;box-shadow:0 0 5px rgba(0,255,179,0.35);}
+#game-content{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+.view{display:none;flex:1;flex-direction:column;overflow:hidden;}
+.view.active{display:flex;}
+/* CHAT */
+#chat-msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;}
+#chat-msgs::-webkit-scrollbar{width:3px;}
+#chat-msgs::-webkit-scrollbar-thumb{background:var(--z);border-radius:2px;}
+.msg{display:flex;gap:6px;align-items:flex-start;animation:fadeUp .22s ease;}
+.msg.own{flex-direction:row-reverse;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.75rem;flex-shrink:0;border:1px solid var(--border);}
+.bubble{max-width:74%;padding:6px 10px;border-radius:9px;font-size:0.8rem;line-height:1.4;}
+.msg.own .bubble{background:rgba(0,255,179,0.09);border:1px solid rgba(0,255,179,0.22);border-radius:9px 0 9px 9px;}
+.msg.other .bubble{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);border-radius:0 9px 9px 9px;}
+.mname{font-size:0.58rem;color:var(--z);margin-bottom:1px;font-weight:700;}
+.msg.own .mname{text-align:right;color:#7fffe0;}
+.earn-badge{display:inline-flex;align-items:center;gap:2px;background:rgba(0,255,179,0.1);border-radius:3px;padding:1px 3px;font-size:0.58rem;color:var(--z);margin-left:4px;}
+#chat-bar{padding:7px 9px;border-top:1px solid var(--border);display:flex;gap:6px;align-items:center;flex-shrink:0;}
+#chat-input{flex:1;background:rgba(255,255,255,0.04);border:1.5px solid var(--border);border-radius:16px;padding:6px 12px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:0.85rem;outline:none;transition:.2s;}
+#chat-input:focus{border-color:var(--z);box-shadow:0 0 10px rgba(0,255,179,0.13);}
+#send-btn{background:linear-gradient(135deg,var(--z),#00c08a);border:none;border-radius:50%;width:32px;height:32px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.95rem;transition:.2s;color:#000;font-weight:900;flex-shrink:0;}
+#send-btn:hover{transform:scale(1.1);box-shadow:0 0 10px rgba(0,255,179,0.45);}
+/* CLICKER */
+.clk-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;}
+.click-ups{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+.click-up{background:rgba(0,255,179,0.06);border:1.5px solid var(--border);border-radius:8px;padding:7px 11px;cursor:pointer;text-align:center;transition:.2s;min-width:88px;}
+.click-up:hover{background:rgba(0,255,179,0.13);transform:translateY(-2px);}
+.up-name{font-size:0.68rem;font-weight:700;color:#fff;margin-bottom:2px;}
+.up-cost{font-family:'Orbitron',monospace;font-size:0.6rem;color:var(--gold);}
+.up-owned{font-size:0.58rem;color:var(--z);}
+/* COMBAT */
+.cbt-wrap{flex:1;display:flex;flex-direction:column;gap:9px;padding:12px;overflow-y:auto;}
+.enemy-card{background:rgba(255,77,109,0.06);border:1.5px solid rgba(255,77,109,0.18);border-radius:9px;padding:11px;display:flex;align-items:center;gap:11px;}
+.enemy-icon{font-size:2rem;}
+.enemy-info{flex:1;}
+.enemy-name{font-size:0.82rem;font-weight:700;margin-bottom:3px;}
+.hp-bar{height:5px;background:rgba(255,255,255,0.07);border-radius:3px;overflow:hidden;margin-bottom:3px;}
+.hp-fill{height:100%;background:linear-gradient(90deg,#ff4d6d,#ff8c00);border-radius:3px;transition:width .25s;}
+.enemy-reward{font-size:0.62rem;color:var(--gold);}
+.atk-btn{background:linear-gradient(135deg,#ff4d6d,#b0002a);border:none;color:#fff;padding:7px 13px;border-radius:7px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.6rem;transition:.2s;font-weight:700;}
+.atk-btn:hover{transform:scale(1.06);box-shadow:0 4px 14px rgba(255,77,109,0.35);}
+.atk-btn:active{transform:scale(0.94);}
+/* FISH */
+.fish-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:14px;}
+/* RACE */
+.race-wrap{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px;overflow-y:auto;}
+.racer-row{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.06);border-radius:7px;padding:7px 10px;display:flex;align-items:center;gap:9px;}
+.racer-icon{font-size:1.3rem;width:28px;text-align:center;}
+.racer-info{flex:1;}
+.racer-name{font-size:0.72rem;font-weight:700;margin-bottom:2px;}
+.race-bar{height:7px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden;}
+.race-fill{height:100%;border-radius:4px;transition:width .12s;}
+.racer-pos{font-family:'Orbitron',monospace;font-size:0.72rem;color:var(--gold);width:18px;text-align:center;}
+.race-ctrl{display:flex;gap:8px;justify-content:center;margin-top:3px;}
+.race-btn{background:var(--panel);border:1.5px solid var(--border);color:var(--z);padding:7px 16px;border-radius:7px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.68rem;transition:.2s;}
+.race-btn.primary{background:linear-gradient(135deg,var(--z),#00c08a);color:#000;font-weight:900;border:none;}
+/* TRADING */
+.trade-wrap{flex:1;display:flex;flex-direction:column;gap:7px;padding:12px;overflow-y:auto;}
+.stock-row{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.05);border-radius:7px;padding:9px 11px;display:flex;align-items:center;gap:9px;}
+.stock-name{font-weight:700;font-size:0.77rem;width:75px;}
+.stock-price{font-family:'Orbitron',monospace;font-size:0.72rem;color:var(--gold);width:55px;text-align:right;}
+.stock-change{font-size:0.62rem;width:46px;text-align:right;}
+.stock-btns{display:flex;gap:3px;}
+.sbuy,.ssell{border:none;padding:3px 7px;border-radius:4px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.56rem;font-weight:700;}
+.sbuy{background:rgba(0,255,179,0.13);color:var(--z);}
+.ssell{background:rgba(255,77,109,0.13);color:var(--red);}
+.sbuy:hover{background:rgba(0,255,179,0.28);}
+.ssell:hover{background:rgba(255,77,109,0.28);}
+/* BOSS */
+.boss-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:14px;}
+#boss-sprite{font-size:4.5rem;animation:bossFloat 2s ease-in-out infinite;filter:drop-shadow(0 0 25px rgba(255,77,109,0.55));}
+@keyframes bossFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-7px) scale(1.04)}}
+#boss-hp-bar{height:11px;background:rgba(255,255,255,0.06);border-radius:6px;overflow:hidden;border:1px solid rgba(255,77,109,0.25);}
+#boss-hp-fill{height:100%;background:linear-gradient(90deg,#ff4d6d,#ff8800);border-radius:6px;transition:width .18s;box-shadow:0 0 8px rgba(255,77,109,0.35);}
+#boss-atk-btn{background:linear-gradient(135deg,#ff4d6d,#7a0000);border:none;color:#fff;padding:11px 28px;border-radius:9px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.75rem;font-weight:900;transition:.2s;letter-spacing:2px;box-shadow:0 4px 18px rgba(255,77,109,0.38);}
+#boss-atk-btn:hover{transform:scale(1.05);}
+#boss-atk-btn:active{transform:scale(0.95);}
+/* VIP */
+.vip-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;overflow-y:auto;}
+#vip-crown{font-size:4.5rem;animation:crownPulse 2.5s ease-in-out infinite;filter:drop-shadow(0 0 25px rgba(255,215,0,0.7));}
+@keyframes crownPulse{0%,100%{transform:scale(1) rotate(-3deg)}50%{transform:scale(1.08) rotate(3deg)}}
+.vip-perk{background:rgba(255,215,0,0.06);border:1px solid rgba(255,215,0,0.18);border-radius:7px;padding:9px 14px;font-size:0.78rem;width:100%;max-width:270px;}
+/* GENERIC CENTERED VIEW */
+.center-view{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;overflow-y:auto;}
+.big-icon{font-size:4rem;margin-bottom:4px;}
+.view-title{font-family:'Orbitron',monospace;font-size:1rem;font-weight:700;}
+/* SLOTS */
+.slots-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;}
+.slot-machine{background:rgba(255,215,0,0.05);border:2px solid rgba(255,215,0,0.25);border-radius:14px;padding:18px 22px;display:flex;flex-direction:column;align-items:center;gap:12px;}
+.slot-reels{display:flex;gap:8px;}
+.reel{width:64px;height:64px;background:rgba(0,0,0,0.4);border:2px solid rgba(255,255,255,0.1);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;transition:all .1s;}
+.reel.spinning{animation:reelSpin .08s linear infinite;}
+@keyframes reelSpin{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
+.spin-btn{background:linear-gradient(135deg,var(--gold),#ff9200);border:none;color:#000;padding:10px 28px;border-radius:20px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.78rem;font-weight:900;transition:.2s;box-shadow:0 4px 16px rgba(255,215,0,0.35);}
+.spin-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(255,215,0,0.5);}
+.spin-btn:disabled{opacity:.5;cursor:not-allowed;}
+/* DUNGEON */
+.dungeon-wrap{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px;overflow-y:auto;}
+.dungeon-room{background:rgba(168,85,247,0.06);border:1.5px solid rgba(168,85,247,0.2);border-radius:9px;padding:11px;display:flex;align-items:center;gap:10px;}
+.room-icon{font-size:1.8rem;}
+.room-info{flex:1;}
+.room-name{font-size:0.8rem;font-weight:700;margin-bottom:2px;}
+.room-desc{font-size:0.62rem;color:rgba(255,255,255,0.45);}
+.explore-btn{background:linear-gradient(135deg,#a855f7,#7c3aed);border:none;color:#fff;padding:6px 12px;border-radius:7px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.58rem;font-weight:700;transition:.2s;}
+.explore-btn:hover{transform:scale(1.05);box-shadow:0 4px 14px rgba(168,85,247,0.4);}
+/* LOTTERY */
+.lottery-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;}
+.lottery-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;}
+.lottery-ball{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;cursor:pointer;transition:.2s;border:2px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.04);}
+.lottery-ball.selected{background:linear-gradient(135deg,var(--z),#00c08a);color:#000;border-color:var(--z);box-shadow:0 0 12px rgba(0,255,179,0.4);}
+.lottery-ball.winner{background:linear-gradient(135deg,var(--gold),#ff9200);color:#000;border-color:var(--gold);animation:ballPulse .4s ease infinite alternate;}
+@keyframes ballPulse{from{transform:scale(1)}to{transform:scale(1.15)}}
+/* CRAFTING */
+.craft-wrap{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px;overflow-y:auto;}
+.craft-row{background:rgba(59,130,246,0.06);border:1.5px solid rgba(59,130,246,0.18);border-radius:9px;padding:11px;display:flex;align-items:center;gap:10px;}
+.craft-icon{font-size:1.8rem;}
+.craft-info{flex:1;}
+.craft-name{font-size:0.8rem;font-weight:700;margin-bottom:2px;}
+.craft-req{font-size:0.6rem;color:rgba(255,255,255,0.4);}
+.craft-btn{background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:6px 12px;border-radius:7px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.58rem;font-weight:700;transition:.2s;}
+.craft-btn:hover{transform:scale(1.05);box-shadow:0 4px 14px rgba(59,130,246,0.4);}
+/* ARENA */
+.arena-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px;overflow-y:auto;}
+.arena-vs{display:flex;align-items:center;gap:16px;width:100%;max-width:400px;}
+.fighter{flex:1;background:rgba(255,255,255,0.03);border:1.5px solid rgba(255,255,255,0.08);border-radius:10px;padding:12px;text-align:center;}
+.fighter.player{border-color:rgba(0,255,179,0.25);}
+.fighter.enemy{border-color:rgba(255,77,109,0.25);}
+.fighter-icon{font-size:2.5rem;margin-bottom:4px;}
+.fighter-name{font-size:0.72rem;font-weight:700;margin-bottom:4px;}
+.fighter-hp-bar{height:5px;background:rgba(255,255,255,0.07);border-radius:3px;overflow:hidden;}
+.fighter-hp-fill{height:100%;border-radius:3px;transition:width .2s;}
+.player .fighter-hp-fill{background:linear-gradient(90deg,var(--z),#00c08a);}
+.enemy .fighter-hp-fill{background:linear-gradient(90deg,var(--red),#ff8800);}
+.vs-text{font-family:'Orbitron',monospace;font-size:1.5rem;font-weight:900;color:var(--gold);text-shadow:0 0 20px rgba(255,215,0,0.6);}
+/* GALAXY */
+.galaxy-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;position:relative;}
+#galaxy-canvas{border-radius:50%;border:2px solid rgba(168,85,247,0.3);box-shadow:0 0 30px rgba(168,85,247,0.2);cursor:pointer;}
+/* ALCHEMY */
+.alch-wrap{flex:1;display:flex;flex-direction:column;gap:8px;padding:12px;overflow-y:auto;}
+.alch-row{background:rgba(255,150,0,0.06);border:1.5px solid rgba(255,150,0,0.18);border-radius:9px;padding:10px;display:flex;align-items:center;gap:10px;}
+.alch-icon{font-size:1.6rem;}
+.alch-info{flex:1;}
+.alch-name{font-size:0.78rem;font-weight:700;margin-bottom:2px;}
+.alch-desc{font-size:0.6rem;color:rgba(255,255,255,0.42);}
+.brew-btn{background:linear-gradient(135deg,#ff9500,#e65c00);border:none;color:#fff;padding:6px 11px;border-radius:6px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.58rem;font-weight:700;transition:.2s;}
+.brew-btn:hover{transform:scale(1.05);box-shadow:0 4px 12px rgba(255,150,0,0.4);}
+/* HACKER */
+.hack-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;}
+.hack-terminal{width:100%;max-width:460px;background:rgba(0,0,0,0.7);border:1.5px solid rgba(0,255,179,0.2);border-radius:10px;padding:14px;font-family:'Orbitron',monospace;font-size:0.68rem;height:160px;overflow-y:auto;color:#00FFB3;}
+#hack-output{line-height:1.6;}
+.hack-input-row{display:flex;gap:8px;width:100%;max-width:460px;}
+#hack-input{flex:1;background:rgba(0,0,0,0.5);border:1.5px solid rgba(0,255,179,0.2);border-radius:8px;padding:7px 12px;color:#00FFB3;font-family:'Orbitron',monospace;font-size:0.68rem;outline:none;}
+#hack-input:focus{border-color:var(--z);}
+.hack-run-btn{background:linear-gradient(135deg,var(--z),#00c08a);border:none;color:#000;padding:7px 14px;border-radius:8px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.65rem;font-weight:900;}
+/* LEGEND */
+.legend-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;overflow-y:auto;}
+.legend-quests{display:flex;flex-direction:column;gap:7px;width:100%;max-width:380px;}
+.quest-row{background:rgba(255,215,0,0.05);border:1px solid rgba(255,215,0,0.15);border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px;}
+.quest-icon{font-size:1.4rem;}
+.quest-info{flex:1;text-align:left;}
+.quest-name{font-size:0.75rem;font-weight:700;margin-bottom:2px;}
+.quest-progress{font-size:0.6rem;color:rgba(255,255,255,0.4);}
+.quest-prog-bar{height:3px;background:rgba(255,255,255,0.06);border-radius:2px;margin-top:3px;overflow:hidden;}
+.quest-prog-fill{height:100%;background:linear-gradient(90deg,var(--gold),#ff9200);border-radius:2px;}
+.quest-reward{font-family:'Orbitron',monospace;font-size:0.6rem;color:var(--gold);}
+.claim-btn{background:linear-gradient(135deg,var(--gold),#ff9200);border:none;color:#000;padding:5px 10px;border-radius:5px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.58rem;font-weight:900;transition:.2s;}
+.claim-btn:hover{transform:scale(1.05);}
+/* DEITY */
+.deity-wrap{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;text-align:center;overflow-y:auto;}
+/* SHOP */
+#shop-panel{width:182px;flex-shrink:0;display:flex;flex-direction:column;gap:5px;overflow-y:auto;}
+#shop-panel::-webkit-scrollbar{width:3px;}
+#shop-panel::-webkit-scrollbar-thumb{background:var(--gold);border-radius:2px;}
+.shop-title{font-family:'Orbitron',monospace;font-size:0.6rem;color:var(--gold);letter-spacing:2px;padding:3px 0;border-bottom:1px solid rgba(255,215,0,0.13);text-align:center;}
+.shop-item{background:var(--panel);border:1.5px solid rgba(255,215,0,0.09);border-radius:7px;padding:8px;cursor:pointer;transition:.2s;}
+.shop-item:hover:not(.owned){border-color:rgba(255,215,0,0.32);background:rgba(255,215,0,0.035);transform:scale(1.02);}
+.shop-item.owned{border-color:rgba(0,255,179,0.18);background:rgba(0,255,179,0.03);cursor:default;}
+.si-name{font-size:0.72rem;font-weight:700;color:#fff;margin-bottom:1px;}
+.si-desc{font-size:0.6rem;color:rgba(255,255,255,0.4);margin-bottom:4px;}
+.si-price{display:flex;align-items:center;gap:2px;font-family:'Orbitron',monospace;font-size:0.6rem;color:var(--gold);}
+.owned-badge{font-size:0.58rem;color:var(--z);background:rgba(0,255,179,0.07);border-radius:3px;padding:1px 4px;}
+.vip-pack{margin-top:3px;padding:9px;background:rgba(255,77,109,0.06);border:1px solid rgba(255,77,109,0.18);border-radius:7px;}
+.vip-pack-title{font-size:0.6rem;color:var(--red);font-family:'Orbitron',monospace;margin-bottom:3px;}
+.vip-pack-desc{font-size:0.62rem;color:rgba(255,255,255,0.45);margin-bottom:5px;}
+.btn-vip{width:100%;background:linear-gradient(135deg,#FF4D6D,#b00028);border:none;color:#fff;padding:5px;border-radius:5px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.58rem;font-weight:700;transition:.2s;}
+.btn-vip:hover{box-shadow:0 4px 14px rgba(255,77,109,0.35);transform:translateY(-1px);}
+/* LOCKED OVERLAY */
+#locked-overlay{display:none;position:absolute;inset:0;background:rgba(5,5,9,0.92);backdrop-filter:blur(8px);z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:11px;border-radius:14px;}
+#locked-overlay.show{display:flex;}
+.lo-icon{font-size:3.2rem;}
+.lo-title{font-family:'Orbitron',monospace;font-size:1rem;color:var(--red);}
+.lo-desc{font-size:0.72rem;color:rgba(255,255,255,0.42);text-align:center;max-width:250px;line-height:1.5;}
+.lo-timer{font-family:'Orbitron',monospace;font-size:2rem;color:var(--gold);text-shadow:0 0 15px rgba(255,215,0,0.45);}
+.lo-or{font-size:0.62rem;color:rgba(255,255,255,0.22);letter-spacing:3px;}
+.lo-btns{display:flex;gap:9px;}
+.btn-wait{background:transparent;border:2px solid rgba(255,255,255,0.1);color:rgba(255,255,255,0.3);padding:8px 16px;border-radius:7px;font-family:'Orbitron',monospace;font-size:0.62rem;cursor:not-allowed;}
+.btn-pay{background:linear-gradient(135deg,var(--gold),#ff9200);border:none;color:#000;padding:8px 16px;border-radius:7px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.62rem;font-weight:900;transition:.2s;box-shadow:0 4px 14px rgba(255,215,0,0.3);}
+.btn-pay:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(255,215,0,0.5);}
+.lo-close{position:absolute;top:11px;right:13px;font-size:1.1rem;cursor:pointer;color:rgba(255,255,255,0.25);transition:.2s;}
+.lo-close:hover{color:#fff;}
+/* POPUP */
+#zyros-popup{display:none;position:fixed;inset:0;z-index:100;align-items:center;justify-content:center;background:rgba(0,0,0,0.72);backdrop-filter:blur(8px);}
+#zyros-popup.show{display:flex;}
+.popup-box{background:linear-gradient(135deg,#070718,#091510);border:2px solid var(--z);border-radius:17px;padding:26px 33px;text-align:center;box-shadow:0 0 45px rgba(0,255,179,0.32);animation:popIn .33s cubic-bezier(.34,1.56,.64,1);position:relative;min-width:290px;}
+@keyframes popIn{from{transform:scale(.5) rotate(-6deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+.popup-coin{display:block;margin:0 auto 13px;animation:coinSpin .85s ease-out;}
+@keyframes coinSpin{0%{transform:rotateY(0) scale(0)}60%{transform:rotateY(360deg) scale(1.22)}100%{transform:rotateY(720deg) scale(1)}}
+.popup-amount{font-family:'Orbitron',monospace;font-size:2.6rem;font-weight:900;color:var(--z);text-shadow:0 0 22px rgba(0,255,179,0.65);line-height:1;}
+.popup-label{font-size:0.72rem;color:rgba(255,255,255,0.38);text-transform:uppercase;letter-spacing:3px;margin:3px 0 14px;}
+.popup-total{font-size:0.7rem;color:rgba(255,255,255,0.3);margin-bottom:16px;}
+.popup-total span{color:var(--z);}
+.btn-close-popup{background:linear-gradient(135deg,var(--z),#00c08a);border:none;color:#000;padding:9px 26px;border-radius:22px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.72rem;font-weight:900;letter-spacing:2px;transition:.2s;}
+.btn-close-popup:hover{transform:scale(1.05);}
+#popup-particles{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:17px;}
+.pt{position:absolute;border-radius:50%;animation:ptFly .9s ease-out forwards;}
+@keyframes ptFly{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--tx),var(--ty)) scale(0);opacity:0}}
+/* CHEAT */
+#cheat-panel{display:none;position:fixed;inset:0;z-index:200;align-items:center;justify-content:center;background:rgba(0,0,0,0.88);backdrop-filter:blur(14px);}
+#cheat-panel.show{display:flex;}
+.cheat-box{background:linear-gradient(135deg,#0a0015,#160008);border:2px solid var(--red);border-radius:17px;padding:28px 33px;text-align:center;box-shadow:0 0 55px rgba(255,77,109,0.38);animation:popIn .33s cubic-bezier(.34,1.56,.64,1);min-width:350px;max-width:470px;}
+.cheat-title{font-family:'Orbitron',monospace;font-size:1.35rem;font-weight:900;color:var(--red);text-shadow:0 0 18px rgba(255,77,109,0.65);margin-bottom:3px;}
+.cheat-sub{font-size:0.72rem;color:rgba(255,255,255,0.3);margin-bottom:6px;letter-spacing:2px;}
+.cheat-warn{font-size:0.6rem;color:rgba(255,77,109,0.45);margin-bottom:16px;}
+.cheat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px;}
+.cheat-btn{background:rgba(255,77,109,0.09);border:1.5px solid rgba(255,77,109,0.28);color:#fff;padding:11px;border-radius:9px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.62rem;font-weight:700;transition:.2s;letter-spacing:1px;}
+.cheat-btn:hover{background:rgba(255,77,109,0.22);border-color:rgba(255,77,109,0.55);transform:scale(1.03);}
+.cheat-btn.g{background:rgba(0,255,179,0.08);border-color:rgba(0,255,179,0.28);color:var(--z);}
+.cheat-btn.g:hover{background:rgba(0,255,179,0.18);border-color:rgba(0,255,179,0.48);}
+.cheat-btn.go{background:rgba(255,215,0,0.08);border-color:rgba(255,215,0,0.28);color:var(--gold);}
+.cheat-btn.go:hover{background:rgba(255,215,0,0.18);border-color:rgba(255,215,0,0.48);}
+.cheat-close{background:transparent;border:2px solid rgba(255,255,255,0.13);color:rgba(255,255,255,0.45);padding:7px 18px;border-radius:7px;cursor:pointer;font-family:'Orbitron',monospace;font-size:0.62rem;transition:.2s;}
+.cheat-close:hover{border-color:rgba(255,255,255,0.38);color:#fff;}
+.floating-z{position:fixed;pointer-events:none;z-index:50;font-family:'Orbitron',monospace;font-size:0.85rem;color:var(--z);text-shadow:0 0 7px rgba(0,255,179,0.65);animation:floatUp 1.25s ease-out forwards;}
+@keyframes floatUp{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-65px) scale(.5);opacity:0}}
+#notif-area{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:5px;align-items:center;pointer-events:none;}
+.notif{background:rgba(5,5,15,0.93);border:1px solid var(--border);border-radius:6px;padding:6px 13px;font-size:0.75rem;backdrop-filter:blur(8px);animation:notifA 3s ease forwards;white-space:nowrap;}
+@keyframes notifA{0%{opacity:0;transform:translateY(16px)}12%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-7px)}}
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(0,255,179,0.22);border-radius:2px;}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+<div id="topbar">
+  <div id="game-title">⚡ ZYROS WORLD</div>
+  <div class="top-right">
+    <div class="top-stat">NIVEAU<span id="ui-plvl">1</span></div>
+    <div class="top-stat">INCOME<span id="ui-income" style="color:var(--gold)">+1/s</span></div>
+    <div id="zyros-counter" onclick="openPopup(Math.max(1,Math.floor(S.zyros*.02||1)))">
+      <svg class="zcoin" viewBox="0 0 32 32"><defs><radialGradient id="cg1" cx="38%" cy="32%"><stop offset="0%" stop-color="#00FFD4"/><stop offset="65%" stop-color="#00C88A"/><stop offset="100%" stop-color="#005533"/></radialGradient></defs><circle cx="16" cy="16" r="15" fill="url(#cg1)" stroke="#00FFB3" stroke-width="1.5"/><circle cx="16" cy="16" r="11" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1"/><text x="16" y="21.5" text-anchor="middle" fill="#000" font-family="Orbitron,sans-serif" font-weight="900" font-size="13">Z</text><ellipse cx="11" cy="11" rx="4" ry="2" fill="rgba(255,255,255,0.25)" transform="rotate(-30,11,11)"/></svg>
+      <span id="zyros-amount">0</span>
+      <span style="font-size:.62rem;color:rgba(0,255,179,.45)">Zyros</span>
+    </div>
+  </div>
+</div>
+
+<div id="main">
+  <div id="levels-panel"></div>
+  <div id="game-area">
+    <div id="game-header">
+      <span id="cur-icon">💬</span>
+      <span id="cur-name">ZONE DE CHAT</span>
+      <span id="cur-hint">+5Z/msg</span>
+    </div>
+    <div id="xp-bar-wrap">
+      <div class="xp-row"><span>XP</span><span id="xp-txt">0/100</span></div>
+      <div class="xp-bar"><div class="xp-fill" id="xp-fill" style="width:0%"></div></div>
+    </div>
+    <div id="game-content">
+      <!-- Views 1-18 -->
+      <div id="view-1" class="view active">
+        <div id="chat-msgs"></div>
+        <div id="chat-bar">
+          <input id="chat-input" type="text" placeholder="Tape ton message..." maxlength="180" onkeydown="if(event.key==='Enter')sendMsg()"/>
+          <button id="send-btn" onclick="sendMsg()">➤</button>
+        </div>
+      </div>
+      <div id="view-2" class="view"><div class="clk-wrap" id="clk-wrap"></div></div>
+      <div id="view-3" class="view"><div class="cbt-wrap" id="cbt-wrap"></div></div>
+      <div id="view-4" class="view"><div class="fish-wrap" id="fish-wrap"></div></div>
+      <div id="view-5" class="view"><div class="race-wrap" id="race-wrap"></div></div>
+      <div id="view-6" class="view"><div class="trade-wrap" id="trade-wrap"></div></div>
+      <div id="view-7" class="view"><div class="boss-wrap" id="boss-wrap"></div></div>
+      <div id="view-8" class="view"><div class="vip-wrap" id="vip-wrap"></div></div>
+      <!-- NEW LEVELS 9-18 -->
+      <div id="view-9"  class="view"><div class="slots-wrap"   id="slots-wrap"></div></div>
+      <div id="view-10" class="view"><div class="dungeon-wrap"  id="dungeon-wrap"></div></div>
+      <div id="view-11" class="view"><div class="lottery-wrap"  id="lottery-wrap"></div></div>
+      <div id="view-12" class="view"><div class="craft-wrap"    id="craft-wrap"></div></div>
+      <div id="view-13" class="view"><div class="arena-wrap"    id="arena-wrap"></div></div>
+      <div id="view-14" class="view"><div class="galaxy-wrap"   id="galaxy-wrap"></div></div>
+      <div id="view-15" class="view"><div class="alch-wrap"     id="alch-wrap"></div></div>
+      <div id="view-16" class="view"><div class="hack-wrap"     id="hack-wrap"></div></div>
+      <div id="view-17" class="view"><div class="legend-wrap"   id="legend-wrap"></div></div>
+      <div id="view-18" class="view"><div class="deity-wrap"    id="deity-wrap"></div></div>
+    </div>
+    <div id="locked-overlay">
+      <span class="lo-close" onclick="closeLock()">✕</span>
+      <div class="lo-icon">🔒</div>
+      <div class="lo-title">NIVEAU VERROUILLÉ</div>
+      <div class="lo-desc" id="lo-desc"></div>
+      <div class="lo-timer" id="lo-timer">00:00</div>
+      <div class="lo-or">— OU —</div>
+      <div class="lo-btns">
+        <button class="btn-wait">⏳ Attendre...</button>
+        <button class="btn-pay" id="pay-btn" onclick="payUnlock()">⚡ PAYER</button>
+      </div>
+      <div id="lo-cost" style="font-size:.62rem;color:rgba(255,215,0,.55);margin-top:3px;"></div>
+    </div>
+  </div>
+  <div id="shop-panel">
+    <div class="shop-title">🛒 BOUTIQUE</div>
+    <div class="shop-item" onclick="buy('x2',150)"><div class="si-name">⚡ Boost x2</div><div class="si-desc">Double les Zyros 1 min</div><div class="si-price">${coinSvgInline(10,'#00FFB3')}150</div></div>
+    <div class="shop-item" id="shop-skin" onclick="buy('skin',400)"><div class="si-name">💎 Skin Légendaire</div><div class="si-desc">Avatar diamond exclusif</div><div class="si-price">${coinSvgInline(10,'#00FFB3')}400</div></div>
+    <div class="shop-item" onclick="buy('xp',200)"><div class="si-name">📈 XP x3</div><div class="si-desc">Triple l'XP 2 min</div><div class="si-price">${coinSvgInline(10,'#00FFB3')}200</div></div>
+    <div class="shop-item" id="shop-autoclick" onclick="buy('autoclick',800)"><div class="si-name">🤖 Auto-Clicker</div><div class="si-desc">Clique auto niveau 2</div><div class="si-price">${coinSvgInline(10,'#00FFB3')}800</div></div>
+    <div class="shop-item" onclick="buy('skip',999)"><div class="si-name">🔓 Skip Attente</div><div class="si-desc">Débloque prochain niveau</div><div class="si-price">${coinSvgInline(10,'#FFD700')}<span style="color:var(--gold)">999</span></div></div>
+    <div class="shop-item" onclick="buy('income',1500)"><div class="si-name">💰 Revenu+</div><div class="si-desc">+2 Zyros/sec permanent</div><div class="si-price">${coinSvgInline(10,'#FFD700')}<span style="color:var(--gold)">1500</span></div></div>
+    <div class="shop-item" onclick="buy('atkup',600)"><div class="si-name">⚔️ Force+</div><div class="si-desc">+10 ATK permanent</div><div class="si-price">${coinSvgInline(10,'#FFD700')}<span style="color:var(--gold)">600</span></div></div>
+    <div class="shop-item" onclick="buy('luckup',2000)"><div class="si-name">🍀 Chance+</div><div class="si-desc">Meilleurs drops partout</div><div class="si-price">${coinSvgInline(10,'#FFD700')}<span style="color:var(--gold)">2000</span></div></div>
+    <div class="vip-pack">
+      <div class="vip-pack-title">🔥 OFFRE SPÉCIALE</div>
+      <div class="vip-pack-desc">Pack VIP: +10 000Z + boosts!</div>
+      <button class="btn-vip" onclick="buyVIP()">ACHETER VIP 👑</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP -->
+<div id="zyros-popup">
+  <div class="popup-box">
+    <div id="popup-particles"></div>
+    <svg class="popup-coin" width="68" height="68" viewBox="0 0 32 32"><defs><radialGradient id="pcg" cx="35%" cy="30%"><stop offset="0%" stop-color="#00FFD4"/><stop offset="65%" stop-color="#00C88A"/><stop offset="100%" stop-color="#004433"/></radialGradient></defs><circle cx="16" cy="16" r="15" fill="url(#pcg)" stroke="#00FFB3" stroke-width="1.5"/><circle cx="16" cy="16" r="11" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/><text x="16" y="22" text-anchor="middle" fill="#000" font-family="Orbitron,sans-serif" font-weight="900" font-size="14">Z</text><ellipse cx="11" cy="10" rx="5" ry="2.5" fill="rgba(255,255,255,0.28)" transform="rotate(-30,11,10)"/></svg>
+    <div class="popup-amount" id="popup-amount">+0</div>
+    <div class="popup-label">ZYROS GAGNÉS!</div>
+    <div class="popup-total">Total: <span id="popup-total">0</span> Zyros</div>
+    <button class="btn-close-popup" onclick="closePopup()">SUPER! ✓</button>
+  </div>
+</div>
+
+<!-- CHEAT PANEL (touche E) -->
+<div id="cheat-panel">
+  <div class="cheat-box">
+    <div class="cheat-title">💀 CHEAT MODE</div>
+    <div class="cheat-sub">ACCÈS DÉVELOPPEUR — TOUCHE [E]</div>
+    <div class="cheat-warn">⚠️ Mode triche — parfait pour ta vidéo!</div>
+    <div class="cheat-grid">
+      <button class="cheat-btn g" onclick="cheat('z1k')">+1 000 Zyros</button>
+      <button class="cheat-btn g" onclick="cheat('z10k')">+10 000 Zyros</button>
+      <button class="cheat-btn g" onclick="cheat('z100k')">+100 000 Zyros</button>
+      <button class="cheat-btn g" onclick="cheat('zmax')">+1 000 000 Zyros 🤑</button>
+      <button class="cheat-btn go" onclick="cheat('unlockall')">🔓 Tout Débloquer</button>
+      <button class="cheat-btn go" onclick="cheat('maxlvl')">⬆️ Niveau 99</button>
+      <button class="cheat-btn go" onclick="cheat('allboosts')">⚡ Tous les Boosts</button>
+      <button class="cheat-btn go" onclick="cheat('incomex10')">💰 Revenu x10</button>
+      <button class="cheat-btn" onclick="cheat('killboss')">☠️ Tuer le Boss</button>
+      <button class="cheat-btn" onclick="cheat('reset')">🔄 Reset tout</button>
+    </div>
+    <button class="cheat-close" onclick="closeCheat()">✕ FERMER</button>
+  </div>
+</div>
+
+<div id="notif-area"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// HELPERS (used in HTML above via template literal)
+// ═══════════════════════════════════════════════
+function coinSvgInline(sz,fill){return `<svg width="${sz}" height="${sz}" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="${fill}"/><text x="16" y="21" text-anchor="middle" fill="#000" font-family="Orbitron" font-weight="900" font-size="14">Z</text></svg>`;}
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+const S={
+  zyros:0,xp:0,pLvl:1,curLevel:1,
+  unlocked:new Set([1]),
+  boostX2:false,boostXP:false,hasSkin:false,hasAutoclick:false,hasLuck:false,
+  passiveIncome:1, atkPow:5,
+  clickPow:1, clkUps:{double:0,triple:0,combo:0},
+  msgCount:0, lastPopupTime:0,
+  boss:{hp:1000,maxHp:1000,dead:false},
+  fish:{state:'idle',score:0},
+  race:{running:false,finished:false,bet:0,betOn:-1,racers:[]},
+  trade:{portfolio:{}},
+  slots:{spinning:false,totalSpins:0},
+  dungeon:{floors:[]},
+  lottery:{selected:[],drawn:[],tickets:0},
+  crafting:{items:{}},
+  arena:{playerHp:100,enemyHp:100,fighting:false,wins:0},
+  galaxy:{energy:0,maxEnergy:100,planets:[]},
+  alchemy:{potions:{}},
+  hacker:{level:0,score:0},
+  legend:{quests:[]},
+  deity:{prayers:0,blessings:0,divineIncome:0},
+  timers:{2:120,3:300,4:600,5:900,6:1800,7:3600,8:7200,
+          9:14400,10:18000,11:21600,12:28800,13:36000,14:43200,
+          15:50400,16:57600,17:64800,18:86400},
+  inits:{}
+};
+
+// ═══════════════════════════════════════════════
+// LEVELS CONFIG (18 total)
+// ═══════════════════════════════════════════════
+const LEVELS=[
+  {id:1, name:'CHAT',        icon:'💬',hint:'+5Z/msg',      desc:'Envoie des messages!',          cost:0},
+  {id:2, name:'CLICKER',     icon:'🎯',hint:'Clique!',      desc:'Clique pour des Zyros!',        cost:300},
+  {id:3, name:'COMBAT',      icon:'⚔️',hint:'Bats-les!',   desc:'Combats et récompenses!',       cost:1500},
+  {id:4, name:'PÊCHE',       icon:'🎣',hint:'Attrape!',     desc:'Pêche des Zyros rares!',        cost:5000},
+  {id:5, name:'COURSE',      icon:'🏎️',hint:'Mise!',       desc:'Parie sur les courses!',         cost:12000},
+  {id:6, name:'TRADING',     icon:'📊',hint:'Spécule!',     desc:'Achète et vends des stocks!',   cost:30000},
+  {id:7, name:'BOSS RAID',   icon:'👹',hint:'50 000Z!',     desc:'Le Boss Final t\'attend!',      cost:80000},
+  {id:8, name:'ZONE VIP',    icon:'👑',hint:'Exclusif!',    desc:'Accès réservé aux élites!',     cost:250000},
+  {id:9, name:'CASINO',      icon:'🎰',hint:'Jackpot!',     desc:'Tente ta chance aux slots!',    cost:500000},
+  {id:10,name:'DONJON',      icon:'🏰',hint:'Explore!',     desc:'Explore des donjons secrets!',  cost:800000},
+  {id:11,name:'LOTERIE',     icon:'🎱',hint:'6/6 = jackpot',desc:'Choisis tes numéros!',          cost:1200000},
+  {id:12,name:'CRAFT',       icon:'⚗️',hint:'Fabrique!',   desc:'Crée des objets puissants!',    cost:2000000},
+  {id:13,name:'ARÈNE',       icon:'🥊',hint:'PvP!',         desc:'Combats d\'arène PvP!',         cost:3500000},
+  {id:14,name:'GALAXIE',     icon:'🌌',hint:'Explore!',     desc:'Explore la galaxie Zyros!',     cost:6000000},
+  {id:15,name:'ALCHIMIE',    icon:'🧪',hint:'Brasse!',      desc:'Crée des potions magiques!',    cost:10000000},
+  {id:16,name:'HACKING',     icon:'💻',hint:'Code!',        desc:'Hack le système pour des Z!',  cost:18000000},
+  {id:17,name:'LÉGENDE',     icon:'📜',hint:'Quêtes!',      desc:'Accomplis des quêtes épiques!', cost:30000000},
+  {id:18,name:'DIVINITÉ',    icon:'✨',hint:'Ultime!',      desc:'Deviens un dieu Zyros!',        cost:100000000},
+];
+
+// ═══════════════════════════════════════════════
+// BUILD LEVEL LIST
+// ═══════════════════════════════════════════════
+function buildList(){
+  const panel=document.getElementById('levels-panel');
+  panel.innerHTML='<div class="section-label">▸ NIVEAUX</div>';
+  LEVELS.forEach(lv=>{
+    const locked=!S.unlocked.has(lv.id);
+    const active=S.curLevel===lv.id;
+    const d=document.createElement('div');
+    d.className='level-card'+(active?' active':'')+(locked?' locked':'');
+    d.id='lcard-'+lv.id;
+    d.onclick=()=>locked?openLock(lv.id):selectLv(lv.id);
+    d.innerHTML=`
+      <div class="lv-head"><span class="lv-num">LVL ${lv.id}</span><span class="lv-icon">${lv.icon}</span></div>
+      <div class="lv-name">${lv.name}</div>
+      <div class="lv-desc">${lv.desc}</div>
+      ${locked?`<div class="lv-cost">${coinSvgInline(10,'#FFD700')}${fmt(lv.cost)}</div><div class="lv-timer" id="ltimer-${lv.id}">⏳ ${fmtT(S.timers[lv.id]||0)}</div><span class="lock-icon">🔒</span>`:''}
+    `;
+    panel.appendChild(d);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// SELECT LEVEL
+// ═══════════════════════════════════════════════
+const VIEW_FNS={2:initClicker,3:initCombat,4:initFish,5:initRace,6:initTrade,7:initBoss,8:initVIP,
+                9:initSlots,10:initDungeon,11:initLottery,12:initCraft,13:initArena,
+                14:initGalaxy,15:initAlchemy,16:initHacker,17:initLegend,18:initDeity};
+function selectLv(id){
+  document.getElementById('locked-overlay').classList.remove('show');
+  S.curLevel=id;
+  document.querySelectorAll('.level-card').forEach(c=>c.classList.remove('active'));
+  const card=document.getElementById('lcard-'+id);if(card)card.classList.add('active');
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const v=document.getElementById('view-'+id);if(v)v.classList.add('active');
+  const lv=LEVELS.find(l=>l.id===id);
+  if(lv){
+    document.getElementById('cur-icon').textContent=lv.icon;
+    document.getElementById('cur-name').textContent=lv.name;
+    document.getElementById('cur-hint').textContent=lv.hint;
+  }
+  if(VIEW_FNS[id]&&!S.inits[id]){S.inits[id]=true;VIEW_FNS[id]();}
+}
+
+// ═══════════════════════════════════════════════
+// LOCK OVERLAY
+// ═══════════════════════════════════════════════
+let lockTarget=0;
+function openLock(id){
+  lockTarget=id;
+  const lv=LEVELS.find(l=>l.id===id);
+  document.getElementById('lo-desc').textContent=`Nécessite ${fmt(lv.cost)} Zyros. Tu as ${fmt(S.zyros)} Zyros.`;
+  document.getElementById('lo-cost').textContent=`Coût: ${fmt(lv.cost)} Zyros`;
+  document.getElementById('lo-timer').textContent=fmtT(S.timers[id]||0);
+  document.getElementById('locked-overlay').classList.add('show');
+}
+function closeLock(){document.getElementById('locked-overlay').classList.remove('show');lockTarget=0;}
+function payUnlock(){
+  if(!lockTarget)return;
+  const lv=LEVELS.find(l=>l.id===lockTarget);
+  if(S.zyros>=lv.cost){
+    S.zyros-=lv.cost;doUnlock(lockTarget);closeLock();selectLv(lockTarget);
+    notif(`🔓 Niveau ${lockTarget} débloqué!`);updateUI();
+  }else{notif(`❌ Manque ${fmt(lv.cost-S.zyros)} Zyros!`);}
+}
+function doUnlock(id){S.unlocked.add(id);buildList();}
+
+// ═══════════════════════════════════════════════
+// ECONOMY
+// ═══════════════════════════════════════════════
+function addZ(n){const e=Math.floor(n*(S.boostX2?2:1));S.zyros+=e;updateUI();return e;}
+function addXP(n){
+  S.xp+=Math.floor(n*(S.boostXP?3:1));
+  while(S.xp>=100){S.xp-=100;S.pLvl++;notif(`🎉 Niveau joueur ${S.pLvl}!`);}
+  document.getElementById('xp-fill').style.width=S.xp+'%';
+  document.getElementById('xp-txt').textContent=S.xp+'/100';
+}
+function updateUI(){
+  document.getElementById('zyros-amount').textContent=fmt(S.zyros);
+  document.getElementById('ui-plvl').textContent=S.pLvl;
+  document.getElementById('ui-income').textContent='+'+S.passiveIncome+'/s';
+}
+function fmt(n){if(n>=1e12)return(n/1e12).toFixed(1)+'T';if(n>=1e9)return(n/1e9).toFixed(1)+'B';if(n>=1e6)return(n/1e6).toFixed(1)+'M';if(n>=1000)return(n/1000).toFixed(1)+'K';return Math.floor(n);}
+function fmtT(s){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sc=s%60;return h>0?`${h}:${p(m)}:${p(sc)}`:`${p(m)}:${p(sc)}`;}
+function p(n){return n<10?'0'+n:n;}
+
+// ═══════════════════════════════════════════════
+// TIMERS & PASSIVE
+// ═══════════════════════════════════════════════
+setInterval(()=>{
+  addZ(S.passiveIncome);
+  if(S.hasAutoclick&&S.curLevel===2)doClick();
+  if(S.deity.divineIncome>0)addZ(S.deity.divineIncome);
+  const now=Date.now();
+  if(now-S.lastPopupTime>15000&&S.zyros>5){S.lastPopupTime=now;openPopup(S.passiveIncome*15);}
+},1000);
+setInterval(()=>{
+  LEVELS.forEach(lv=>{
+    if(S.unlocked.has(lv.id)||lv.id===1)return;
+    if((S.timers[lv.id]||0)>0){
+      S.timers[lv.id]--;
+      const el=document.getElementById('ltimer-'+lv.id);
+      if(el)el.textContent='⏳ '+fmtT(S.timers[lv.id]);
+    }
+    if(S.timers[lv.id]===0){doUnlock(lv.id);notif(`⏰ Niveau ${lv.id} débloqué!`);}
+  });
+  if(lockTarget){
+    document.getElementById('lo-timer').textContent=fmtT(S.timers[lockTarget]||0);
+    const lv=LEVELS.find(l=>l.id===lockTarget);
+    document.getElementById('lo-desc').textContent=`Nécessite ${fmt(lv.cost)} Zyros. Tu as ${fmt(S.zyros)} Zyros.`;
+  }
+},1000);
+
+// ═══════════════════════════════════════════════
+// LV 1 — CHAT
+// ═══════════════════════════════════════════════
+const BOTS=['Shadow99','ZyroKing','Pro2Win','NightWolf','StarPlaya','ZyroFan'];
+const BICONS=['🦊','🐺','🦁','🐉','👻','🤖','💎','🔥'];
+const BMSGS=['Incroyable! Continue 💪','x2 boost = Zyros x2 😏','Boss Level 7 est DINGUE 👹','J\'ai 100M grâce à la galaxie!','Pêche rare = 5000Z!! 🎣','Course trop addictive 🏎️','VIP = vie changée 👑','Hacker le système donne des millions 💻'];
+function sendMsg(){
+  const inp=document.getElementById('chat-input'),txt=inp.value.trim();if(!txt)return;
+  inp.value='';S.msgCount++;const e=addZ(5);addXP(8);appendMsg(txt,true,e);
+  setTimeout(()=>appendMsg(BMSGS[~~(Math.random()*BMSGS.length)],false,0,BOTS[~~(Math.random()*BOTS.length)],BICONS[~~(Math.random()*BICONS.length)]),400+Math.random()*1100);
+  if(S.msgCount%5===0)openPopup(S.msgCount*5);
+}
+function appendMsg(text,own,earned,name,icon){
+  const w=document.getElementById('chat-msgs');const d=document.createElement('div');d.className='msg '+(own?'own':'other');
+  const av=own?(S.hasSkin?'💎':'🧑'):(icon||'🤖');const nm=own?'Toi':(name||'ZyroBot');
+  d.innerHTML=`<div class="avatar" style="background:rgba(${own?'0,255,179':'160,100,255'},.07)">${av}</div><div><div class="mname">${nm}</div><div class="bubble">${escH(text)}${earned?`<span class="earn-badge">+${earned}Z</span>`:''}</div></div>`;
+  w.appendChild(d);w.scrollTop=w.scrollHeight;
+}
+function escH(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+setInterval(()=>{
+  if(S.curLevel===1&&Math.random()<0.35){
+    const t=['Niveau 18 atteint! 🤯','100M de Zyros en 2h...','Divinité débloquée!! ✨','Le hacking c\'est trop OP 💻','Alchimie = Zyros infinis 🧪'];
+    appendMsg(t[~~(Math.random()*t.length)],false,0,BOTS[~~(Math.random()*BOTS.length)],BICONS[~~(Math.random()*BICONS.length)]);
+  }
+},7000);
+
+// ═══════════════════════════════════════════════
+// LV 2 — CLICKER
+// ═══════════════════════════════════════════════
+function initClicker(){
+  const w=document.getElementById('clk-wrap');
+  w.innerHTML=`
+    <div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.35)">CLIQUE POUR DES ZYROS!</div>
+    <svg id="clk-coin" onclick="doClick(this)" width="125" height="125" viewBox="0 0 32 32" style="cursor:pointer;filter:drop-shadow(0 0 18px rgba(0,255,179,.48));transition:transform .08s;user-select:none;">
+      <defs><radialGradient id="ccg" cx="38%" cy="32%"><stop offset="0%" stop-color="#00FFD4"/><stop offset="65%" stop-color="#00C88A"/><stop offset="100%" stop-color="#005533"/></radialGradient></defs>
+      <circle cx="16" cy="16" r="15" fill="url(#ccg)" stroke="#00FFB3" stroke-width="1.5"/>
+      <circle cx="16" cy="16" r="11" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="1.5"/>
+      <text x="16" y="22" text-anchor="middle" fill="#000" font-family="Orbitron,sans-serif" font-weight="900" font-size="14">Z</text>
+    </svg>
+    <div id="clk-pow" style="font-family:'Orbitron',monospace;font-size:.72rem;color:var(--z)">+${S.clickPow} par clic</div>
+    <div class="click-ups">
+      <div class="click-up" onclick="buyClkUp('double')"><div class="up-name">⚡ Double</div><div class="up-owned" id="cup-double">Niv: ${S.clkUps.double}</div><div class="up-cost" id="cupc-double">${fmt(clkCost('double'))}Z</div></div>
+      <div class="click-up" onclick="buyClkUp('triple')"><div class="up-name">🔥 Triple</div><div class="up-owned" id="cup-triple">Niv: ${S.clkUps.triple}</div><div class="up-cost" id="cupc-triple">${fmt(clkCost('triple'))}Z</div></div>
+      <div class="click-up" onclick="buyClkUp('combo')"><div class="up-name">💥 Combo</div><div class="up-owned" id="cup-combo">Niv: ${S.clkUps.combo}</div><div class="up-cost" id="cupc-combo">${fmt(clkCost('combo'))}Z</div></div>
+    </div>`;
+}
+function clkCost(t){const b={double:50,triple:150,combo:400};return Math.floor(b[t]*Math.pow(1.6,S.clkUps[t]));}
+function buyClkUp(t){const c=clkCost(t);if(S.zyros<c){notif('❌ Pas assez!');return;}S.zyros-=c;S.clkUps[t]++;S.clickPow=1+S.clkUps.double*2+S.clkUps.triple*4+S.clkUps.combo*10;const pe=document.getElementById('clk-pow');if(pe)pe.textContent=`+${S.clickPow} par clic`;document.getElementById('cup-'+t).textContent='Niv: '+S.clkUps[t];document.getElementById('cupc-'+t).textContent=fmt(clkCost(t))+'Z';notif(`✅ ${t} niv ${S.clkUps[t]}!`);updateUI();}
+function doClick(el){const e=addZ(S.clickPow);addXP(2);if(el){el.style.transform='scale(.84)';setTimeout(()=>{if(el)el.style.transform='';},80);const r=el.getBoundingClientRect();spawnFloat(`+${e}Z`,r.left+r.width/2,r.top);}}
+
+// ═══════════════════════════════════════════════
+// LV 3 — COMBAT
+// ═══════════════════════════════════════════════
+const ENEMIES=[{name:'Gobelin Zyros',icon:'👺',hp:30,reward:25},{name:'Troll des Coins',icon:'🧌',hp:80,reward:80},{name:'Dragon Z',icon:'🐉',hp:200,reward:250},{name:'Ombre Zyros',icon:'👻',hp:60,reward:120},{name:'Golem Monnayeur',icon:'🗿',hp:150,reward:180},{name:'Vampire ZyroCoin',icon:'🧛',hp:250,reward:350}];
+let enemies=[];
+function initCombat(){enemies=ENEMIES.map(e=>({...e,cur:e.hp}));renderCombat();}
+function renderCombat(){
+  const w=document.getElementById('cbt-wrap');
+  w.innerHTML=`<div style="font-size:.68rem;color:rgba(255,255,255,.35);text-align:center;margin-bottom:2px">ATK: <b style="color:var(--z)">${S.atkPow}</b> | <span style="cursor:pointer;color:var(--gold)" onclick="upgradeAtk()">⬆️ Upgrade (${fmt(S.atkPow*80)}Z)</span></div>`;
+  enemies.forEach((e,i)=>{const pct=Math.max(0,(e.cur/e.hp)*100);const dead=e.cur<=0;const d=document.createElement('div');d.className='enemy-card';if(dead)d.style.opacity='0.38';d.innerHTML=`<div class="enemy-icon">${e.icon}</div><div class="enemy-info"><div class="enemy-name">${e.name}${dead?' <span style="color:var(--z);font-size:.7rem">✓</span>':''}</div><div class="hp-bar"><div class="hp-fill" style="width:${pct}%"></div></div><div class="enemy-reward">${dead?'—':`❤️ ${e.cur}/${e.hp} • 💰 ${e.reward}Z`}</div></div>${dead?'<div style="font-size:1.4rem">✅</div>':`<button class="atk-btn" onclick="atkEnemy(${i})">⚔️ ATK</button>`}`;w.appendChild(d);});
+}
+function atkEnemy(i){const e=enemies[i];if(e.cur<=0)return;const dmg=S.atkPow+~~(Math.random()*S.atkPow);e.cur=Math.max(0,e.cur-dmg);spawnFloat(`-${dmg}⚔️`,window.innerWidth/2,window.innerHeight*.45);if(e.cur<=0){const earned=addZ(e.reward);addXP(20);notif(`☠️ ${e.name} vaincu! +${earned}Z`);openPopup(earned);}renderCombat();}
+function upgradeAtk(){const c=S.atkPow*80;if(S.zyros<c){notif('❌ Pas assez!');return;}S.zyros-=c;S.atkPow+=5;updateUI();renderCombat();notif(`⚔️ ATK: ${S.atkPow}!`);}
+
+// ═══════════════════════════════════════════════
+// LV 4 — PÊCHE
+// ═══════════════════════════════════════════════
+let fishAnimId=null,fishFX=155;
+function initFish(){
+  const w=document.getElementById('fish-wrap');
+  w.innerHTML=`<div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.35)">ZONE DE PÊCHE ZYROS</div><canvas id="fcanvas" width="310" height="175" style="border-radius:9px;border:1.5px solid rgba(0,100,255,.28);"></canvas><div id="fish-status" style="font-size:.78rem;color:rgba(255,255,255,.45);text-align:center;">Appuie sur LANCER!</div><div style="display:flex;gap:10px;align-items:center;"><button id="fish-btn" onclick="castFish()" style="background:linear-gradient(135deg,#0066ff,#0033aa);border:none;color:#fff;padding:9px 22px;border-radius:18px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;">🎣 LANCER</button><span style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.3)">Score: <span id="fscore" style="color:var(--gold)">${S.fish.score}</span></span></div>`;
+  drawFish('idle');
+}
+function drawFish(state,fx){const c=document.getElementById('fcanvas');if(!c)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,310,175);const wg=ctx.createLinearGradient(0,38,0,175);wg.addColorStop(0,'rgba(0,50,140,.85)');wg.addColorStop(1,'rgba(0,15,55,.97)');ctx.fillStyle=wg;ctx.fillRect(0,38,310,137);const sg=ctx.createLinearGradient(0,0,0,38);sg.addColorStop(0,'rgba(4,4,18,1)');sg.addColorStop(1,'rgba(0,35,75,.85)');ctx.fillStyle=sg;ctx.fillRect(0,0,310,38);ctx.strokeStyle='rgba(80,160,255,.25)';ctx.lineWidth=1.2;for(let i=0;i<3;i++){ctx.beginPath();for(let x=0;x<310;x+=4)ctx.lineTo(x,38+Math.sin((x+i*18)/22)*3.5);ctx.stroke();}ctx.font='22px serif';ctx.fillText('🧍',8,36);if(state!=='idle'&&fx!=null){ctx.strokeStyle='rgba(255,255,255,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(30,14);ctx.lineTo(fx,state==='bite'?58:76);ctx.stroke();ctx.fillStyle=state==='bite'?'#ff4d6d':'#ffcc00';ctx.beginPath();ctx.arc(fx,state==='bite'?58:76,5,0,Math.PI*2);ctx.fill();}ctx.font='18px serif';[['🐟',55],['🐠',120],['🐡',185],['🦈',248]].forEach(([f,x],i)=>ctx.fillText(f,x,105+Math.sin(Date.now()/750+i)*13));}
+function castFish(){if(S.fish.state!=='idle')return;S.fish.state='waiting';document.getElementById('fish-status').textContent='🎣 Attends...';document.getElementById('fish-btn').disabled=true;fishFX=155;if(fishAnimId)cancelAnimationFrame(fishAnimId);const animFrame=()=>{fishFX=155+Math.sin(Date.now()/300)*8;drawFish('waiting',fishFX);fishAnimId=requestAnimationFrame(animFrame);};animFrame();setTimeout(()=>{cancelAnimationFrame(fishAnimId);S.fish.state='bite';document.getElementById('fish-status').innerHTML='🔴 <b style="color:var(--red)">MORD!! CLIQUE VITE!!</b>';drawFish('bite',fishFX);setTimeout(()=>{if(S.fish.state==='bite'){S.fish.state='idle';document.getElementById('fish-status').textContent='😞 Trop lent!';document.getElementById('fish-btn').disabled=false;drawFish('idle');}},1600);},2200+Math.random()*4500);}
+document.addEventListener('click',e=>{if(S.fish.state!=='bite'||S.curLevel!==4)return;cancelAnimationFrame(fishAnimId);const f=[['🐟',50],['🐠',100],['🐡',200],['🦈',1000]];const pick=f[~~(Math.random()*f.length)];const earned=addZ(pick[1]);S.fish.score++;S.fish.state='idle';addXP(15);document.getElementById('fish-status').textContent=`${pick[0]} +${earned}Z!`;document.getElementById('fish-btn').disabled=false;document.getElementById('fscore').textContent=S.fish.score;drawFish('idle');openPopup(earned);});
+
+// ═══════════════════════════════════════════════
+// LV 5 — COURSE
+// ═══════════════════════════════════════════════
+let raceIv=null;
+function initRace(){S.race.racers=[{name:'Zyros Lightning',icon:'🏎️',color:'#00FFB3',p:0},{name:'Gold Rush',icon:'🚗',color:'#FFD700',p:0},{name:'Red Viper',icon:'🚘',color:'#FF4D6D',p:0},{name:'Shadow Racer',icon:'🏁',color:'#9966FF',p:0}];renderRace();}
+function renderRace(){const w=document.getElementById('race-wrap');let h=`<div style="font-size:.62rem;color:rgba(255,255,255,.3);text-align:center;margin-bottom:3px">Mise: <b style="color:var(--gold)">${S.race.bet>0?S.race.bet+'Z':'—'}</b></div>`;S.race.racers.forEach((r,i)=>{h+=`<div class="racer-row"><div class="racer-pos" id="rpos-${i}">${i+1}</div><div class="racer-icon">${r.icon}</div><div class="racer-info"><div class="racer-name" style="color:${r.color}">${r.name}</div><div class="race-bar"><div class="race-fill" id="rprog-${i}" style="width:${r.p}%;background:${r.color}"></div></div></div>${!S.race.running&&!S.race.finished?`<button onclick="placeBet(${i})" style="background:rgba(255,215,0,.08);border:1px solid rgba(255,215,0,.25);color:var(--gold);padding:3px 7px;border-radius:4px;cursor:pointer;font-size:.58rem;font-family:'Orbitron',monospace;">200Z</button>`:''}</div>`;});h+=`<div id="race-result" style="text-align:center;font-family:'Orbitron',monospace;font-size:.72rem;color:var(--gold);min-height:18px;"></div><div class="race-ctrl"><button class="race-btn primary" onclick="startRace()" ${S.race.running?'disabled':''}>🏁 LANCER</button></div>`;w.innerHTML=h;}
+function placeBet(i){if(S.zyros<200){notif('❌ Manque 200Z!');return;}S.zyros-=200;S.race.bet=200;S.race.betOn=i;notif(`💰 Mise sur ${S.race.racers[i].name}!`);updateUI();renderRace();}
+function startRace(){if(S.race.running)return;S.race.running=true;S.race.finished=false;S.race.racers.forEach(r=>r.p=0);renderRace();raceIv=setInterval(()=>{let winner=-1;S.race.racers.forEach((r,i)=>{r.p=Math.min(100,r.p+Math.random()*4.5+1);const el=document.getElementById('rprog-'+i);if(el)el.style.width=r.p+'%';if(r.p>=100&&winner<0)winner=i;});const sorted=[...S.race.racers].sort((a,b)=>b.p-a.p);sorted.forEach((r,rank)=>{const orig=S.race.racers.indexOf(r);const el=document.getElementById('rpos-'+orig);if(el)el.textContent=rank+1;});if(winner>=0){clearInterval(raceIv);S.race.running=false;S.race.finished=true;const r=document.getElementById('race-result');if(r)r.textContent=`🏆 ${S.race.racers[winner].name} gagne!`;if(S.race.betOn===winner){const prize=S.race.bet*3;addZ(prize);notif(`🏆 +${fmt(prize)}Z`);openPopup(prize);}else if(S.race.bet>0)notif(`😢 Perdu ${S.race.bet}Z...`);S.race.bet=0;S.race.betOn=-1;setTimeout(renderRace,2200);}},95);}
+
+// ═══════════════════════════════════════════════
+// LV 6 — TRADING
+// ═══════════════════════════════════════════════
+const STOCKS=[{name:'ZyroCoin',sym:'ZYR',price:100,hist:[],own:0},{name:'CryptoZ',sym:'CRZ',price:250,hist:[],own:0},{name:'MegaZ',sym:'MGZ',price:500,hist:[],own:0},{name:'ZyroX',sym:'ZXX',price:75,hist:[],own:0},{name:'DarkZero',sym:'DKZ',price:1000,hist:[],own:0}];
+function initTrade(){STOCKS.forEach(s=>{for(let i=0;i<10;i++)s.hist.push(s.price);});setInterval(()=>{if(S.curLevel===6){STOCKS.forEach(s=>{const c=(Math.random()-.47)*.14;s.price=Math.max(1,~~(s.price*(1+c)));s.hist.push(s.price);if(s.hist.length>20)s.hist.shift();});renderTrade();}},2200);renderTrade();}
+function renderTrade(){const w=document.getElementById('trade-wrap');let h=`<div style="font-size:.62rem;color:rgba(255,255,255,.28);text-align:right;margin-bottom:2px">Portfolio: <span style="color:var(--gold)">${fmt(pfVal())}Z</span></div>`;STOCKS.forEach((s,i)=>{const prev=s.hist[s.hist.length-2]||s.price;const chg=((s.price-prev)/prev*100).toFixed(1);const cc=chg>=0?'#00FFB3':'#FF4D6D';h+=`<div class="stock-row"><div class="stock-name">${s.name}<div style="font-size:.55rem;color:rgba(255,255,255,.28)">${s.own>0?`×${s.own}`:''}</div></div><canvas id="sc-${i}" width="75" height="26" style="opacity:.65;"></canvas><div class="stock-price">${fmt(s.price)}Z</div><div class="stock-change" style="color:${cc}">${chg>=0?'+':''}${chg}%</div><div class="stock-btns"><button class="sbuy" onclick="tradeBuy(${i})">BUY</button>${s.own>0?`<button class="ssell" onclick="tradeSell(${i})">SELL</button>`:''}</div></div>`;});w.innerHTML=h;STOCKS.forEach((s,i)=>{const c=document.getElementById('sc-'+i);if(!c)return;const ctx=c.getContext('2d');ctx.clearRect(0,0,75,26);const v=s.hist,mn=Math.min(...v),mx=Math.max(...v)||mn+1;ctx.strokeStyle=v[v.length-1]>=v[0]?'#00FFB3':'#FF4D6D';ctx.lineWidth=1.4;ctx.beginPath();v.forEach((vv,j)=>{const x=j/(v.length-1)*73+1,y=26-(vv-mn)/(mx-mn)*22-2;j?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();});}
+function tradeBuy(i){const s=STOCKS[i];if(S.zyros<s.price){notif('❌ Pas assez!');return;}S.zyros-=s.price;s.own++;updateUI();renderTrade();notif(`📈 Acheté ${s.sym} à ${fmt(s.price)}Z`);}
+function tradeSell(i){const s=STOCKS[i];if(s.own<=0){notif('❌ Rien à vendre!');return;}s.own--;const e=addZ(s.price);addXP(10);updateUI();renderTrade();notif(`💰 Vendu ${s.sym} +${fmt(e)}Z`);}
+function pfVal(){let t=0;STOCKS.forEach(s=>t+=s.price*s.own);return t;}
+
+// ═══════════════════════════════════════════════
+// LV 7 — BOSS
+// ═══════════════════════════════════════════════
+function initBoss(){renderBoss();}
+function renderBoss(){const w=document.getElementById('boss-wrap');if(S.boss.dead){w.innerHTML=`<div style="font-size:4rem">🏆</div><div style="font-family:'Orbitron',monospace;font-size:1.1rem;color:var(--gold)">BOSS VAINCU!</div><div style="font-size:.72rem;color:rgba(255,255,255,.38)">+50 000 Zyros!</div><button onclick="resetBoss()" style="margin-top:10px;background:linear-gradient(135deg,var(--red),#700000);border:none;color:#fff;padding:9px 22px;border-radius:8px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.68rem;font-weight:700;">↺ NOUVEAU BOSS</button>`;return;}const pct=(S.boss.hp/S.boss.maxHp)*100;w.innerHTML=`<div id="boss-sprite">👹</div><div style="width:100%;max-width:290px;"><div style="font-family:'Orbitron',monospace;font-size:.92rem;color:var(--red);text-align:center;margin-bottom:5px;">⚠️ MEGA ZYROS DEMON ⚠️</div><div id="boss-hp-bar"><div id="boss-hp-fill" style="width:${pct}%"></div></div><div id="boss-hp-text" style="text-align:center;font-size:.62rem;color:rgba(255,255,255,.38);margin-top:2px;">${fmt(S.boss.hp)} / ${fmt(S.boss.maxHp)} HP</div></div><div id="bdmg" style="font-size:.68rem;color:rgba(255,255,255,.28);text-align:center;height:18px;"></div><button id="boss-atk-btn" onclick="atkBoss()">⚔️ ATTAQUER LE BOSS</button><div style="font-size:.62rem;color:rgba(255,255,255,.28)">Puissance: ${S.atkPow*10} • <span style="color:var(--gold)">50 000Z</span></div>`;}
+function atkBoss(){if(S.boss.dead)return;const dmg=S.atkPow*10+~~(Math.random()*60);S.boss.hp=Math.max(0,S.boss.hp-dmg);const lg=document.getElementById('bdmg');if(lg)lg.textContent=`💥 -${dmg} HP!`;spawnFloat(`-${dmg}💥`,window.innerWidth/2,window.innerHeight*.38);const sp=document.getElementById('boss-sprite');if(sp){sp.style.transform='scale(1.2)';setTimeout(()=>{if(sp)sp.style.transform='';},110);}if(S.boss.hp<=0){S.boss.dead=true;addZ(50000);addXP(200);notif(`👹 BOSS VAINCU! +50 000Z!!!`);openPopup(50000);renderBoss();return;}const f=document.getElementById('boss-hp-fill');if(f)f.style.width=(S.boss.hp/S.boss.maxHp*100)+'%';const t=document.getElementById('boss-hp-text');if(t)t.textContent=`${fmt(S.boss.hp)} / ${fmt(S.boss.maxHp)} HP`;}
+function resetBoss(){S.boss={hp:2000,maxHp:2000,dead:false};renderBoss();}
+
+// ═══════════════════════════════════════════════
+// LV 8 — VIP
+// ═══════════════════════════════════════════════
+function initVIP(){const w=document.getElementById('vip-wrap');w.innerHTML=`<div id="vip-crown">👑</div><div style="font-family:'Orbitron',monospace;font-size:1.15rem;color:var(--gold)">ZONE VIP EXCLUSIVE</div><div style="font-size:.72rem;color:rgba(255,255,255,.38);max-width:260px;">Tu fais partie des élites!</div><div class="vip-perk">💰 +50 Zyros/seconde VIP</div><div class="vip-perk">⚡ Boost x2 permanent</div><div class="vip-perk">👑 Badge VIP doré</div><div class="vip-perk">🔥 Accès anticipé aux niveaux</div><button onclick="vipBonus()" style="background:linear-gradient(135deg,var(--gold),#ff8f00);border:none;color:#000;padding:11px 26px;border-radius:22px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.72rem;font-weight:900;transition:.2s;">🎁 RÉCLAMER BONUS VIP</button>`;S.passiveIncome+=50;S.boostX2=true;updateUI();notif('👑 VIP activé! +50Z/sec!');}
+function vipBonus(){const e=addZ(10000);addXP(100);openPopup(10000);notif(`👑 Bonus VIP! +${fmt(e)}Z`);}
+
+// ═══════════════════════════════════════════════
+// LV 9 — CASINO SLOTS 🎰
+// ═══════════════════════════════════════════════
+const SLOT_SYMS=['🍒','🍋','🔔','⭐','💎','7️⃣','🪙','🎰'];
+const SLOT_REWARDS={'🍒🍒🍒':100,'🍋🍋🍋':150,'🔔🔔🔔':300,'⭐⭐⭐':500,'💎💎💎':2000,'7️⃣7️⃣7️⃣':10000,'🪙🪙🪙':5000,'🎰🎰🎰':50000};
+function initSlots(){
+  const w=document.getElementById('slots-wrap');
+  w.innerHTML=`
+    <div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.35)">MACHINE À SOUS ZYROS</div>
+    <div class="slot-machine">
+      <div class="slot-reels">
+        <div class="reel" id="reel-0">🎰</div>
+        <div class="reel" id="reel-1">🎰</div>
+        <div class="reel" id="reel-2">🎰</div>
+      </div>
+      <div id="slot-result" style="font-family:'Orbitron',monospace;font-size:.7rem;color:var(--gold);height:18px;"></div>
+      <button class="spin-btn" id="spin-btn" onclick="spinSlots()">🎰 LANCER (50Z)</button>
+    </div>
+    <div style="font-size:.62rem;color:rgba(255,255,255,.25);text-align:center;max-width:280px;">
+      💎💎💎 = 2000Z | 7️⃣7️⃣7️⃣ = 10 000Z | 🎰🎰🎰 = 50 000Z!
+    </div>
+    <div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.3)">Spins: <span id="slot-spins" style="color:var(--z)">${S.slots.totalSpins}</span></div>`;
+}
+function spinSlots(){
+  if(S.slots.spinning)return;
+  if(S.zyros<50){notif('❌ Manque 50Z!');return;}
+  S.zyros-=50;S.slots.spinning=true;S.slots.totalSpins++;updateUI();
+  const btn=document.getElementById('spin-btn');if(btn)btn.disabled=true;
+  const res=document.getElementById('slot-result');if(res)res.textContent='';
+  const spinsEl=document.getElementById('slot-spins');if(spinsEl)spinsEl.textContent=S.slots.totalSpins;
+  let ticks=0;const iv=setInterval(()=>{
+    ticks++;
+    for(let i=0;i<3;i++){const r=document.getElementById('reel-'+i);if(r){r.classList.add('spinning');r.textContent=SLOT_SYMS[~~(Math.random()*SLOT_SYMS.length)];}}
+    if(ticks>18){
+      clearInterval(iv);
+      const final=[SLOT_SYMS[~~(Math.random()*SLOT_SYMS.length)],SLOT_SYMS[~~(Math.random()*SLOT_SYMS.length)],SLOT_SYMS[~~(Math.random()*SLOT_SYMS.length)]];
+      for(let i=0;i<3;i++){const r=document.getElementById('reel-'+i);if(r){r.classList.remove('spinning');r.textContent=final[i];}}
+      S.slots.spinning=false;if(btn)btn.disabled=false;
+      const key=final.join('');
+      if(SLOT_REWARDS[key]){
+        const earned=addZ(SLOT_REWARDS[key]);addXP(50);
+        if(res)res.textContent=`🎉 JACKPOT! +${fmt(earned)}Z`;
+        notif(`🎰 JACKPOT ${key}! +${fmt(earned)}Z`);
+        openPopup(earned);
+      }else if(final[0]===final[1]||final[1]===final[2]){
+        const earned=addZ(20);if(res)res.textContent=`👍 Paire! +${earned}Z`;notif(`🎰 Paire! +${earned}Z`);
+      }else{if(res)res.textContent='😞 Pas de chance...';}
+    }
+  },80);
+}
+
+// ═══════════════════════════════════════════════
+// LV 10 — DONJON 🏰
+// ═══════════════════════════════════════════════
+const DUNGEON_ROOMS=[
+  {name:'Chambre du Gobelin',icon:'🚪',desc:'Un gobelin garde le trésor...',reward:500,danger:10},
+  {name:'Salle du Trésor',icon:'💰',desc:'Des pièces Zyros partout!',reward:2000,danger:0},
+  {name:'Laboratoire Maudit',icon:'⚗️',desc:'Des potions étranges bubulent...',reward:1000,danger:20},
+  {name:'Trône du Lich',icon:'💀',desc:'Le Lich garde son or!',reward:5000,danger:35},
+  {name:'Bibliothèque Secrète',icon:'📚',desc:'Des formules Zyros cachées!',reward:800,danger:5},
+  {name:'Forge Infernale',icon:'🔥',desc:'Craft des armes légendaires!',reward:3000,danger:25},
+];
+function initDungeon(){renderDungeon();}
+function renderDungeon(){
+  const w=document.getElementById('dungeon-wrap');
+  w.innerHTML=`<div style="font-size:.68rem;color:rgba(255,255,255,.35);text-align:center;margin-bottom:4px">🏰 DONJON — ATK: <b style="color:var(--z)">${S.atkPow}</b></div>`;
+  DUNGEON_ROOMS.forEach((r,i)=>{
+    const d=document.createElement('div');d.className='dungeon-room';
+    d.innerHTML=`<div class="room-icon">${r.icon}</div><div class="room-info"><div class="room-name">${r.name}</div><div class="room-desc">${r.desc}</div></div><div style="text-align:right;"><div style="font-size:.6rem;color:var(--gold);margin-bottom:3px;">💰 ${fmt(r.reward)}Z</div><div style="font-size:.56rem;color:${r.danger>0?'var(--red)':'var(--z)'};margin-bottom:4px;">${r.danger>0?`⚠️ ${r.danger}% échec`:'✅ Sûr'}</div><button class="explore-btn" onclick="exploreDungeon(${i})">🗡️ Explorer</button></div>`;
+    w.appendChild(d);
+  });
+}
+function exploreDungeon(i){
+  const r=DUNGEON_ROOMS[i];
+  const luckBonus=S.hasLuck?0.5:0;
+  if(r.danger>0&&Math.random()*100<r.danger*(1-luckBonus)){notif(`💀 Piège! Tu as perdu ${fmt(r.reward*.3)}Z...`);S.zyros=Math.max(0,S.zyros-Math.floor(r.reward*.3));updateUI();return;}
+  const earned=addZ(r.reward);addXP(30);notif(`🏰 ${r.name} exploré! +${fmt(earned)}Z`);openPopup(earned);
+}
+
+// ═══════════════════════════════════════════════
+// LV 11 — LOTERIE 🎱
+// ═══════════════════════════════════════════════
+function initLottery(){S.lottery.selected=[];S.lottery.drawn=[];renderLottery();}
+function renderLottery(){
+  const w=document.getElementById('lottery-wrap');
+  w.innerHTML=`
+    <div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.35)">LOTERIE ZYROS — Choisis 6 numéros!</div>
+    <div class="lottery-grid" id="lottery-grid"></div>
+    <div style="font-size:.65rem;color:rgba(255,255,255,.35)">Sélectionnés: <span id="sel-count" style="color:var(--z)">${S.lottery.selected.length}/6</span></div>
+    <div style="display:flex;gap:10px;">
+      <button onclick="drawLottery()" ${S.lottery.selected.length<6?'disabled':''} style="background:linear-gradient(135deg,var(--purple),#7c3aed);border:none;color:#fff;padding:9px 20px;border-radius:20px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.7rem;font-weight:700;opacity:${S.lottery.selected.length<6?.5:1}">🎱 TIRER (100Z)</button>
+      <button onclick="clearLottery()" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.5);padding:9px 16px;border-radius:20px;cursor:pointer;font-size:.68rem;">🗑️ Reset</button>
+    </div>
+    <div id="lottery-result" style="font-family:'Orbitron',monospace;font-size:.72rem;color:var(--gold);min-height:16px;text-align:center;"></div>`;
+  const grid=document.getElementById('lottery-grid');
+  for(let i=1;i<=25;i++){const b=document.createElement('div');b.className='lottery-ball'+(S.lottery.selected.includes(i)?' selected':'')+(S.lottery.drawn.includes(i)&&S.lottery.selected.includes(i)?' winner':'');b.textContent=i;b.onclick=()=>toggleBall(i);grid.appendChild(b);}
+}
+function toggleBall(n){if(S.lottery.selected.includes(n)){S.lottery.selected=S.lottery.selected.filter(x=>x!==n);}else if(S.lottery.selected.length<6){S.lottery.selected.push(n);}renderLottery();}
+function clearLottery(){S.lottery.selected=[];S.lottery.drawn=[];renderLottery();}
+function drawLottery(){
+  if(S.lottery.selected.length<6){notif('❌ Choisis 6 numéros!');return;}
+  if(S.zyros<100){notif('❌ Manque 100Z!');return;}
+  S.zyros-=100;updateUI();
+  S.lottery.drawn=[];while(S.lottery.drawn.length<6){const n=~~(Math.random()*25)+1;if(!S.lottery.drawn.includes(n))S.lottery.drawn.push(n);}
+  const matches=S.lottery.selected.filter(n=>S.lottery.drawn.includes(n)).length;
+  const rewards=[0,0,50,200,1000,10000,500000];
+  const earned=rewards[matches]||0;
+  const res=document.getElementById('lottery-result');
+  if(res)res.textContent=`Numéros: ${S.lottery.drawn.join(' ')} — ${matches}/6 bons!${earned>0?` +${fmt(earned)}Z 🎉`:''}`;
+  if(earned>0){addZ(earned);addXP(40);openPopup(earned);notif(`🎱 ${matches}/6! +${fmt(earned)}Z!`);}
+  else notif(`🎱 ${matches}/6 — Pas de prix.`);
+  renderLottery();
+}
+
+// ═══════════════════════════════════════════════
+// LV 12 — CRAFT ⚗️
+// ═══════════════════════════════════════════════
+const CRAFTS=[
+  {name:'Épée Zyros',icon:'⚔️',desc:'ATK +20 permanent',cost:50000,effect:()=>{S.atkPow+=20;notif('⚔️ ATK +20!');},key:'sword'},
+  {name:'Bouclier Doré',icon:'🛡️',desc:'Protège des pertes',cost:80000,effect:()=>{S.hasShield=true;notif('🛡️ Bouclier équipé!');},key:'shield'},
+  {name:'Anneau de Fortune',icon:'💍',desc:'+100Z/sec permanent',cost:120000,effect:()=>{S.passiveIncome+=100;updateUI();notif('💍 +100Z/sec!');},key:'ring'},
+  {name:'Potion de Géant',icon:'🧪',desc:'Revenu x3 pendant 5 min',cost:200000,effect:()=>{const old=S.passiveIncome;S.passiveIncome*=3;updateUI();setTimeout(()=>{S.passiveIncome=old;updateUI();notif('Potion terminée!');},300000);notif('🧪 Revenu x3 5min!');},key:'potion'},
+  {name:'Couronne Légendaire',icon:'👑',desc:'+500Z/sec',cost:500000,effect:()=>{S.passiveIncome+=500;updateUI();notif('👑 +500Z/sec!');},key:'crown'},
+  {name:'Codex Zyros',icon:'📖',desc:'XP x5 permanent',cost:750000,effect:()=>{S.boostXP=true;notif('📖 XP x5!');},key:'codex'},
+];
+function initCraft(){renderCraft();}
+function renderCraft(){
+  const w=document.getElementById('craft-wrap');
+  w.innerHTML=`<div style="font-size:.68rem;color:rgba(255,255,255,.35);text-align:center;margin-bottom:4px">⚗️ ATELIER DE CRAFT</div>`;
+  CRAFTS.forEach(c=>{
+    const owned=S.crafting.items[c.key];
+    const d=document.createElement('div');d.className='craft-row';
+    d.innerHTML=`<div class="craft-icon">${c.icon}</div><div class="craft-info"><div class="craft-name">${c.name}</div><div class="craft-req">${c.desc} • ${fmt(c.cost)}Z</div></div>${owned?'<div style="font-size:.65rem;color:var(--z);padding:4px 8px;background:rgba(0,255,179,.08);border-radius:5px;">✓ Fabriqué</div>':`<button class="craft-btn" onclick="craftItem('${c.key}')">🔨 Craft</button>`}`;
+    w.appendChild(d);
+  });
+}
+function craftItem(key){
+  const c=CRAFTS.find(x=>x.key===key);
+  if(S.crafting.items[key]){notif('Déjà fabriqué!');return;}
+  if(S.zyros<c.cost){notif(`❌ Manque ${fmt(c.cost-S.zyros)}Z!`);return;}
+  S.zyros-=c.cost;S.crafting.items[key]=true;c.effect();updateUI();addXP(60);renderCraft();
+}
+
+// ═══════════════════════════════════════════════
+// LV 13 — ARÈNE 🥊
+// ═══════════════════════════════════════════════
+const ARENA_OPPONENTS=[
+  {name:'Apprenti Zyros',icon:'🧑',hp:50,atk:5,reward:200},
+  {name:'Guerrier Bronze',icon:'⚔️',hp:100,atk:12,reward:500},
+  {name:'Champion Argent',icon:'🥈',hp:200,atk:22,reward:1200},
+  {name:'Maître Or',icon:'🥇',hp:400,atk:40,reward:3000},
+  {name:'Légendaire',icon:'🏆',hp:800,atk:70,reward:8000},
+];
+let arenaFight={player:{hp:100,maxHp:100},enemy:null,idx:0,log:[]};
+function initArena(){arenaFight.idx=0;startArenaFight(0);}
+function startArenaFight(idx){
+  if(idx>=ARENA_OPPONENTS.length){renderArenaVictory();return;}
+  const opp=ARENA_OPPONENTS[idx];
+  arenaFight={player:{hp:100+S.atkPow*2,maxHp:100+S.atkPow*2},enemy:{...opp,cur:opp.hp},idx,log:[]};
+  S.arena.fighting=true;renderArena();
+}
+function renderArenaVictory(){
+  const w=document.getElementById('arena-wrap');
+  w.innerHTML=`<div style="font-size:4rem">🏆</div><div style="font-family:'Orbitron',monospace;font-size:1rem;color:var(--gold)">CHAMPION DE L'ARÈNE!</div><div style="font-size:.72rem;color:rgba(255,255,255,.4)">Victoires: ${S.arena.wins}</div><button onclick="initArena()" style="margin-top:10px;background:linear-gradient(135deg,var(--red),#7a0000);border:none;color:#fff;padding:9px 22px;border-radius:8px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.68rem;">↺ REJOUER</button>`;
+}
+function renderArena(){
+  const f=arenaFight,w=document.getElementById('arena-wrap');if(!f.enemy){renderArenaVictory();return;}
+  const pp=Math.max(0,(f.player.hp/f.player.maxHp)*100);const ep=Math.max(0,(f.enemy.cur/f.enemy.hp)*100);
+  w.innerHTML=`
+    <div style="font-family:'Orbitron',monospace;font-size:.65rem;color:rgba(255,255,255,.35)">COMBAT ${arenaFight.idx+1}/${ARENA_OPPONENTS.length} • Victoires: ${S.arena.wins}</div>
+    <div class="arena-vs">
+      <div class="fighter player">
+        <div class="fighter-icon">${S.hasSkin?'💎':'🧑'}</div>
+        <div class="fighter-name" style="color:var(--z)">TOI</div>
+        <div style="font-size:.6rem;color:rgba(255,255,255,.4);margin-bottom:3px;">${f.player.hp}/${f.player.maxHp} HP</div>
+        <div class="fighter-hp-bar"><div class="fighter-hp-fill player" style="width:${pp}%"></div></div>
+      </div>
+      <div class="vs-text">VS</div>
+      <div class="fighter enemy">
+        <div class="fighter-icon">${f.enemy.icon}</div>
+        <div class="fighter-name" style="color:var(--red)">${f.enemy.name}</div>
+        <div style="font-size:.6rem;color:rgba(255,255,255,.4);margin-bottom:3px;">${f.enemy.cur}/${f.enemy.hp} HP</div>
+        <div class="fighter-hp-bar"><div class="fighter-hp-fill enemy" style="width:${ep}%"></div></div>
+      </div>
+    </div>
+    <div id="arena-log" style="font-size:.65rem;color:rgba(255,255,255,.4);text-align:center;min-height:16px;">${f.log.slice(-1)[0]||'Prêt à combattre!'}</div>
+    <div style="display:flex;gap:8px;">
+      <button onclick="arenaAttack()" style="background:linear-gradient(135deg,var(--z),#00c08a);border:none;color:#000;padding:9px 20px;border-radius:20px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.7rem;font-weight:900;">⚔️ ATTAQUER</button>
+      <button onclick="arenaHeal()" style="background:rgba(0,255,179,.08);border:1px solid var(--border);color:var(--z);padding:9px 16px;border-radius:20px;cursor:pointer;font-size:.7rem;font-family:'Orbitron',monospace;">💊 Soin (200Z)</button>
+    </div>
+    <div style="font-size:.6rem;color:rgba(255,255,255,.25)">Récompense: <span style="color:var(--gold)">${fmt(f.enemy.reward)}Z</span></div>`;
+}
+function arenaAttack(){
+  const f=arenaFight;if(!f.enemy||!S.arena.fighting)return;
+  const dmg=S.atkPow+~~(Math.random()*S.atkPow);f.enemy.cur=Math.max(0,f.enemy.cur-dmg);
+  f.log.push(`Tu infliges ${dmg} dégâts!`);spawnFloat(`-${dmg}⚔️`,window.innerWidth/2,window.innerHeight*.4);
+  if(f.enemy.cur<=0){S.arena.wins++;const earned=addZ(f.enemy.reward);addXP(40);notif(`🥊 Victoire! +${earned}Z`);openPopup(earned);setTimeout(()=>startArenaFight(arenaFight.idx+1),1200);return;}
+  const edm=f.enemy.atk+~~(Math.random()*f.enemy.atk*.5);f.player.hp=Math.max(0,f.player.hp-edm);f.log.push(`Ennemi inflige ${edm}!`);
+  if(f.player.hp<=0){S.arena.fighting=false;notif('💀 Défaite!');const w=document.getElementById('arena-wrap');w.innerHTML=`<div style="font-size:3rem">💀</div><div style="font-family:'Orbitron',monospace;color:var(--red)">DÉFAITE!</div><button onclick="initArena()" style="margin-top:10px;background:linear-gradient(135deg,var(--red),#7a0000);border:none;color:#fff;padding:9px 22px;border-radius:8px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.68rem;">↺ REJOUER</button>`;return;}
+  renderArena();
+}
+function arenaHeal(){if(S.zyros<200){notif('❌ Manque 200Z!');return;}S.zyros-=200;arenaFight.player.hp=Math.min(arenaFight.player.maxHp,arenaFight.player.hp+30);updateUI();renderArena();}
+
+// ═══════════════════════════════════════════════
+// LV 14 — GALAXIE 🌌
+// ═══════════════════════════════════════════════
+let galaxyInterval=null;
+function initGalaxy(){
+  S.galaxy.planets=[
+    {name:'Zyron Prime',icon:'🌍',color:'#00FFB3',income:500,explored:false},
+    {name:'Nova Aureum',icon:'🌕',color:'#FFD700',income:2000,explored:false},
+    {name:'Crimson Void',icon:'🔴',color:'#FF4D6D',income:5000,explored:false},
+    {name:'Nebula X',icon:'🌌',color:'#A855F7',income:15000,explored:false},
+    {name:'Zyros Nexus',icon:'✨',color:'#00FFB3',income:50000,explored:false},
+  ];
+  renderGalaxy();
+}
+function renderGalaxy(){
+  const w=document.getElementById('galaxy-wrap');
+  w.innerHTML=`
+    <div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.35)">🌌 EXPLORATION GALACTIQUE</div>
+    <canvas id="galaxy-canvas" width="260" height="260"></canvas>
+    <div style="display:flex;flex-wrap:wrap;gap:7px;justify-content:center;width:100%;max-width:400px;">
+      ${S.galaxy.planets.map((p,i)=>`<div style="background:rgba(${p.explored?'0,255,179':'255,255,255'},.05);border:1.5px solid rgba(${p.explored?'0,255,179':'255,255,255'},.${p.explored?'25':'08'});border-radius:8px;padding:8px 12px;cursor:${p.explored?'default':'pointer'};transition:.2s;text-align:center;" onclick="${p.explored?'':'explorePlanet('+i+')'}">
+        <div style="font-size:1.4rem">${p.icon}</div>
+        <div style="font-size:.65rem;font-weight:700;color:${p.color}">${p.name}</div>
+        <div style="font-size:.55rem;color:rgba(255,255,255,.4)">${p.explored?`✓ +${fmt(p.income)}Z/clic`:`+${fmt(p.income)}Z`}</div>
+      </div>`).join('')}
+    </div>`;
+  drawGalaxyCanvas();
+}
+function drawGalaxyCanvas(){
+  const c=document.getElementById('galaxy-canvas');if(!c)return;
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,260,260);
+  const grd=ctx.createRadialGradient(130,130,10,130,130,130);grd.addColorStop(0,'rgba(30,0,60,1)');grd.addColorStop(1,'rgba(5,5,15,1)');
+  ctx.fillStyle=grd;ctx.fillRect(0,0,260,260);
+  for(let i=0;i<80;i++){ctx.beginPath();ctx.arc(Math.random()*260,Math.random()*260,Math.random()*.8+.2,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${Math.random()*.5+.1})`;ctx.fill();}
+  ctx.save();ctx.translate(130,130);
+  S.galaxy.planets.forEach((p,i)=>{
+    const angle=(i/S.galaxy.planets.length)*Math.PI*2;const r=40+i*25;
+    const x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+    ctx.strokeStyle=p.explored?p.color:'rgba(255,255,255,.1)';ctx.lineWidth=.5;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();
+    ctx.font=`${12+i*2}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.globalAlpha=p.explored?1:.4;ctx.fillText(p.icon,x,y);ctx.globalAlpha=1;
+  });
+  ctx.restore();
+}
+function explorePlanet(i){
+  const p=S.galaxy.planets[i];if(p.explored){const e=addZ(p.income);notif(`${p.icon} +${fmt(e)}Z!`);spawnFloat(`+${fmt(e)}Z`,window.innerWidth/2,window.innerHeight/2);return;}
+  p.explored=true;const e=addZ(p.income*10);addXP(80);S.passiveIncome+=Math.floor(p.income*.01)+1;updateUI();
+  notif(`🌌 ${p.name} découverte! +${fmt(e)}Z`);openPopup(e);renderGalaxy();
+}
+
+// ═══════════════════════════════════════════════
+// LV 15 — ALCHIMIE 🧪
+// ═══════════════════════════════════════════════
+const POTIONS=[
+  {name:'Potion de Richesse',icon:'💰',desc:'x5 Zyros pendant 2 min',cost:100000,effect:()=>{const old=S.passiveIncome;S.passiveIncome*=5;updateUI();setTimeout(()=>{S.passiveIncome=Math.max(old,S.passiveIncome);updateUI();},120000);notif('💰 Revenu x5 2min!');},key:'wealth'},
+  {name:'Élixir de Force',icon:'💪',desc:'ATK x3 permanent',cost:200000,effect:()=>{S.atkPow*=3;notif('💪 ATK x3!');renderCombat();},key:'strength'},
+  {name:'Potion de Chance',icon:'🍀',desc:'Luck MAX activée',cost:150000,effect:()=>{S.hasLuck=true;notif('🍀 Luck MAX!');},key:'luck'},
+  {name:'Philtre de Transmutation',icon:'✨',desc:'Convertit 10% de Zyros en XP',cost:300000,effect:()=>{const gain=Math.floor(S.zyros*.1);addXP(gain);notif(`✨ ${gain} XP gagné!`);},key:'transmute'},
+  {name:'Potion Zyros Ultime',icon:'🟢',desc:'+1000Z/sec permanent',cost:1000000,effect:()=>{S.passiveIncome+=1000;updateUI();notif('🟢 +1000Z/sec!');},key:'ultimate'},
+];
+let alchCooldowns={};
+function initAlchemy(){renderAlchemy();}
+function renderAlchemy(){
+  const w=document.getElementById('alch-wrap');
+  w.innerHTML=`<div style="font-size:.68rem;color:rgba(255,255,255,.35);text-align:center;margin-bottom:4px">🧪 LABORATOIRE D'ALCHIMIE</div>`;
+  POTIONS.forEach(p=>{
+    const cd=alchCooldowns[p.key]&&Date.now()<alchCooldowns[p.key];
+    const d=document.createElement('div');d.className='alch-row';
+    d.innerHTML=`<div class="alch-icon">${p.icon}</div><div class="alch-info"><div class="alch-name">${p.name}</div><div class="alch-desc">${p.desc} • ${fmt(p.cost)}Z</div></div>${cd?'<div style="font-size:.6rem;color:var(--red);">⏳ Cooldown</div>':`<button class="brew-btn" onclick="brewPotion('${p.key}')">🧪 Brasser</button>`}`;
+    w.appendChild(d);
+  });
+}
+function brewPotion(key){
+  const p=POTIONS.find(x=>x.key===key);
+  if(S.zyros<p.cost){notif(`❌ Manque ${fmt(p.cost-S.zyros)}Z!`);return;}
+  S.zyros-=p.cost;updateUI();alchCooldowns[key]=Date.now()+60000;p.effect();addXP(50);
+  setTimeout(()=>{delete alchCooldowns[key];if(S.curLevel===15)renderAlchemy();},60000);
+  renderAlchemy();
+}
+
+// ═══════════════════════════════════════════════
+// LV 16 — HACKING 💻
+// ═══════════════════════════════════════════════
+const HACK_CMDS={
+  help:()=>'Commandes: scan, exploit, mine, crack, inject, sudo',
+  scan:()=>{const e=addZ(1000+~~(Math.random()*2000));addXP(10);return `[SCAN] Réseau scanné... ${e}Z trouvés dans les logs.`;},
+  exploit:()=>{const e=addZ(5000+~~(Math.random()*5000));addXP(20);return `[EXPLOIT] Vulnérabilité CVE-ZYROS-${~~(Math.random()*9999)} exploitée! +${fmt(e)}Z`;},
+  mine:()=>{const e=addZ(2000+~~(Math.random()*3000));return `[MINE] Mining ZyroCoin... +${fmt(e)}Z minés.`;},
+  crack:()=>{const e=addZ(8000+~~(Math.random()*10000));addXP(30);return `[CRACK] Mot de passe cracké! Accès au coffre: +${fmt(e)}Z`;},
+  inject:()=>{const e=addZ(15000+~~(Math.random()*20000));addXP(50);S.passiveIncome+=10;updateUI();return `[INJECT] SQL injection réussie! +${fmt(e)}Z, revenu +10Z/s`;},
+  sudo:()=>{const e=addZ(50000+~~(Math.random()*50000));addXP(100);return `[ROOT] Accès root obtenu! Système compromis: +${fmt(e)}Z 🔥`;},
+};
+function initHacker(){
+  const w=document.getElementById('hack-wrap');
+  w.innerHTML=`
+    <div style="font-family:'Orbitron',monospace;font-size:.68rem;color:rgba(255,255,255,.35)">💻 TERMINAL ZYROS-OS v1.337</div>
+    <div class="hack-terminal"><div id="hack-output">root@zyros:~$ Système initialisé. Tape "help" pour voir les commandes.\n</div></div>
+    <div class="hack-input-row">
+      <span style="color:var(--z);font-family:'Orbitron',monospace;font-size:.65rem;align-self:center;">$</span>
+      <input id="hack-input" type="text" placeholder="Entrer commande..." onkeydown="if(event.key==='Enter')runHack()"/>
+      <button class="hack-run-btn" onclick="runHack()">RUN</button>
+    </div>
+    <div style="font-size:.58rem;color:rgba(255,255,255,.22)">scan | exploit | mine | crack | inject | sudo</div>`;
+}
+function runHack(){
+  const inp=document.getElementById('hack-input');if(!inp)return;
+  const cmd=inp.value.trim().toLowerCase();inp.value='';
+  const out=document.getElementById('hack-output');if(!out)return;
+  const fn=HACK_CMDS[cmd];
+  const result=fn?fn():`[ERROR] Commande '${cmd}' inconnue. Tape 'help'.`;
+  out.innerHTML+=`<br>root@zyros:~$ ${escH(cmd)}<br>${result}`;
+  const terminal=out.parentElement;terminal.scrollTop=terminal.scrollHeight;
+  if(fn&&cmd!=='help'){notif(`💻 ${cmd} exécuté!`);}
+}
+
+// ═══════════════════════════════════════════════
+// LV 17 — LÉGENDE 📜
+// ═══════════════════════════════════════════════
+function initLegend(){
+  S.legend.quests=[
+    {name:'Maître du Chat',icon:'💬',desc:'Envoyer 50 messages',target:50,get prog(){return Math.min(50,S.msgCount);},reward:100000,key:'chat50',claimed:false},
+    {name:'Roi du Clic',icon:'🎯',desc:'Atteindre clic power 100',target:100,get prog(){return Math.min(100,S.clickPow);},reward:200000,key:'click100',claimed:false},
+    {name:'Tueur de Boss',icon:'👹',desc:'Vaincre le boss 3 fois',target:3,get prog(){return Math.min(3,S.boss.dead?1:0);},reward:500000,key:'boss3',claimed:false},
+    {name:'Pêcheur Légendaire',icon:'🎣',desc:'Attraper 20 poissons',target:20,get prog(){return Math.min(20,S.fish.score);},reward:300000,key:'fish20',claimed:false},
+    {name:'Millionnaire',icon:'💰',desc:'Avoir 1 000 000 Zyros',target:1000000,get prog(){return Math.min(1000000,S.zyros);},reward:1000000,key:'million',claimed:false},
+    {name:'Champion d\'Arène',icon:'🥊',desc:'Gagner 10 combats',target:10,get prog(){return Math.min(10,S.arena.wins);},reward:750000,key:'arena10',claimed:false},
+  ];
+  renderLegend();
+}
+function renderLegend(){
+  const w=document.getElementById('legend-wrap');
+  w.innerHTML=`<div style="font-family:'Orbitron',monospace;font-size:.75rem;color:var(--gold);margin-bottom:8px">📜 QUÊTES LÉGENDAIRES</div><div class="legend-quests" id="lq"></div>`;
+  const lq=document.getElementById('lq');
+  S.legend.quests.forEach((q,i)=>{
+    const pct=Math.min(100,Math.floor((q.prog/q.target)*100));const done=q.prog>=q.target;
+    const d=document.createElement('div');d.className='quest-row';
+    d.innerHTML=`<div class="quest-icon">${q.icon}</div><div class="quest-info"><div class="quest-name">${q.name}</div><div class="quest-progress">${q.desc} (${fmt(q.prog)}/${fmt(q.target)})</div><div class="quest-prog-bar"><div class="quest-prog-fill" style="width:${pct}%"></div></div></div><div style="text-align:right;"><div class="quest-reward">${coinSvgInline(10,'#FFD700')}${fmt(q.reward)}</div>${done&&!q.claimed?`<button class="claim-btn" onclick="claimQuest(${i})">✓ Réclamer</button>`:q.claimed?'<div style="font-size:.58rem;color:var(--z)">✓ Réclamé</div>':''}</div>`;
+    lq.appendChild(d);
+  });
+}
+function claimQuest(i){
+  const q=S.legend.quests[i];if(q.claimed||q.prog<q.target)return;
+  q.claimed=true;const earned=addZ(q.reward);addXP(100);
+  notif(`📜 Quête "${q.name}" complétée! +${fmt(earned)}Z`);openPopup(earned);renderLegend();
+}
+setInterval(()=>{if(S.curLevel===17)renderLegend();},3000);
+
+// ═══════════════════════════════════════════════
+// LV 18 — DIVINITÉ ✨
+// ═══════════════════════════════════════════════
+function initDeity(){renderDeity();}
+function renderDeity(){
+  const w=document.getElementById('deity-wrap');
+  w.innerHTML=`
+    <div style="font-size:5rem;animation:crownPulse 2s ease-in-out infinite;filter:drop-shadow(0 0 40px rgba(255,215,0,.9))">✨</div>
+    <div style="font-family:'Orbitron',monospace;font-size:1.3rem;font-weight:900;background:linear-gradient(135deg,var(--gold),var(--z));-webkit-background-clip:text;-webkit-text-fill-color:transparent;">DIVINITÉ ZYROS</div>
+    <div style="font-size:.75rem;color:rgba(255,255,255,.45);max-width:300px;line-height:1.6;">Tu as transcendé l'humanité. Les Zyros coulent de ta volonté divine.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:380px;">
+      <div style="background:rgba(255,215,0,.06);border:1px solid rgba(255,215,0,.18);border-radius:8px;padding:10px;text-align:center;">
+        <div style="font-size:1.6rem">🙏</div>
+        <div style="font-family:'Orbitron',monospace;font-size:.65rem;color:rgba(255,255,255,.4)">Prières</div>
+        <div style="font-family:'Orbitron',monospace;font-size:.85rem;color:var(--gold)">${S.deity.prayers}</div>
+      </div>
+      <div style="background:rgba(0,255,179,.06);border:1px solid rgba(0,255,179,.18);border-radius:8px;padding:10px;text-align:center;">
+        <div style="font-size:1.6rem">⚡</div>
+        <div style="font-family:'Orbitron',monospace;font-size:.65rem;color:rgba(255,255,255,.4)">Revenu Divin</div>
+        <div style="font-family:'Orbitron',monospace;font-size:.85rem;color:var(--z)">+${fmt(S.deity.divineIncome)}/s</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;width:100%;max-width:380px;">
+      <button onclick="pray()" style="background:linear-gradient(135deg,rgba(255,215,0,.15),rgba(255,215,0,.05));border:1.5px solid rgba(255,215,0,.3);color:var(--gold);padding:10px;border-radius:10px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;transition:.2s;" onmouseover="this.style.background='linear-gradient(135deg,rgba(255,215,0,.25),rgba(255,215,0,.1))'" onmouseout="this.style.background='linear-gradient(135deg,rgba(255,215,0,.15),rgba(255,215,0,.05))'">🙏 PRIER (+1 000Z x prières)</button>
+      <button onclick="divineBlessing()" style="background:linear-gradient(135deg,rgba(0,255,179,.1),rgba(0,255,179,.03));border:1.5px solid rgba(0,255,179,.25);color:var(--z);padding:10px;border-radius:10px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;transition:.2s;" onmouseover="this.style.background='linear-gradient(135deg,rgba(0,255,179,.2),rgba(0,255,179,.08))'" onmouseout="this.style.background='linear-gradient(135deg,rgba(0,255,179,.1),rgba(0,255,179,.03))'">⚡ BÉNÉDICTION DIVINE (1M Z → +1000Z/s)</button>
+      <button onclick="divineMiracle()" style="background:linear-gradient(135deg,#1a0030,#0a1520);border:1.5px solid rgba(168,85,247,.3);color:var(--purple);padding:10px;border-radius:10px;cursor:pointer;font-family:'Orbitron',monospace;font-size:.72rem;font-weight:700;" onmouseover="this.style.borderColor='rgba(168,85,247,.6)'" onmouseout="this.style.borderColor='rgba(168,85,247,.3)'">🌌 MIRACLE ULTIME (10M Z → 100M Z instantané)</button>
+    </div>`;
+  S.deity.divineIncome=S.deity.prayers*100;updateUI();
+}
+function pray(){const gained=1000*(S.deity.prayers+1);addZ(gained);S.deity.prayers++;addXP(20);notif(`🙏 Prière exaucée! +${fmt(gained)}Z`);spawnFloat(`+${fmt(gained)}Z`,window.innerWidth/2,window.innerHeight*.3);renderDeity();}
+function divineBlessing(){if(S.zyros<1000000){notif('❌ Manque 1 000 000Z!');return;}S.zyros-=1000000;S.deity.divineIncome+=1000;S.deity.blessings++;updateUI();notif('⚡ Bénédiction! +1000Z/s divin!');renderDeity();}
+function divineMiracle(){if(S.zyros<10000000){notif('❌ Manque 10 000 000Z!');return;}S.zyros-=10000000;const earned=addZ(100000000);notif(`🌌 MIRACLE! +${fmt(earned)}Z 🤯`);openPopup(earned);renderDeity();}
+
+// ═══════════════════════════════════════════════
+// SHOP
+// ═══════════════════════════════════════════════
+function buy(type,cost){
+  const el=document.getElementById('shop-'+type);if(el&&el.classList.contains('owned'))return;
+  if(S.zyros<cost){notif(`❌ Manque ${fmt(cost-S.zyros)}Z!`);return;}
+  S.zyros-=cost;updateUI();
+  if(type==='x2'){S.boostX2=true;notif('⚡ Boost x2 activé 60s!');setTimeout(()=>{if(!S.unlocked.has(8)){S.boostX2=false;notif('Boost x2 terminé!');}},60000);}
+  else if(type==='skin'){S.hasSkin=true;if(el){el.innerHTML='<div class="owned-badge">✓ Possédé</div>';el.classList.add('owned');}notif('💎 Skin équipé!');}
+  else if(type==='xp'){S.boostXP=true;notif('📈 XP x3 activé 2min!');setTimeout(()=>{S.boostXP=false;notif('XP x3 terminé!');},120000);}
+  else if(type==='autoclick'){S.hasAutoclick=true;if(el){el.innerHTML='<div class="owned-badge">✓ Auto-Clicker</div>';el.classList.add('owned');}notif('🤖 Auto-Clicker actif!');}
+  else if(type==='skip'){let done=false;for(let i=2;i<=18;i++){if(!S.unlocked.has(i)){doUnlock(i);notif(`🔓 Niveau ${i} débloqué!`);done=true;break;}}if(!done)notif('Tous déjà débloqués!');}
+  else if(type==='income'){S.passiveIncome+=2;notif(`💰 Revenu: +${S.passiveIncome}Z/sec!`);updateUI();}
+  else if(type==='atkup'){S.atkPow+=10;notif(`⚔️ ATK+10 = ${S.atkPow}!`);}
+  else if(type==='luckup'){S.hasLuck=true;if(el){el.innerHTML='<div class="owned-badge">✓ Luck MAX</div>';el.classList.add('owned');}notif('🍀 Chance maximale!');}
+}
+function buyVIP(){addZ(10000);S.boostX2=true;S.boostXP=true;notif('👑 VIP! +10 000Z + boosts!');openPopup(10000);updateUI();}
+
+// ═══════════════════════════════════════════════
+// POPUP
+// ═══════════════════════════════════════════════
+let popLocked=false;
+function openPopup(n){
+  if(popLocked)return;popLocked=true;n=Math.floor(n)||1;
+  const c=document.getElementById('popup-particles');c.innerHTML='';
+  for(let i=0;i<20;i++){const pt=document.createElement('div');pt.className='pt';pt.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${4+Math.random()*5}px;height:${4+Math.random()*5}px;background:${Math.random()>.5?'var(--z)':'var(--gold)'};animation-delay:${Math.random()*.28}s;`;pt.style.setProperty('--tx',(Math.random()-.5)*210+'px');pt.style.setProperty('--ty',(Math.random()-1)*150+'px');c.appendChild(pt);}
+  document.getElementById('popup-amount').textContent='+'+fmt(n);
+  document.getElementById('popup-total').textContent=fmt(S.zyros);
+  document.getElementById('zyros-popup').classList.add('show');
+}
+function closePopup(){document.getElementById('zyros-popup').classList.remove('show');setTimeout(()=>popLocked=false,400);}
+
+// ═══════════════════════════════════════════════
+// FLOATERS & NOTIFS
+// ═══════════════════════════════════════════════
+function spawnFloat(txt,x,y){const el=document.createElement('div');el.className='floating-z';el.textContent=txt;el.style.left=(x||Math.random()*window.innerWidth*.65+window.innerWidth*.18)+'px';el.style.top=(y||window.innerHeight*.5)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),1250);}
+function notif(txt){const a=document.getElementById('notif-area');const el=document.createElement('div');el.className='notif';el.textContent=txt;a.appendChild(el);setTimeout(()=>el.remove(),3100);}
+
+// ═══════════════════════════════════════════════
+// CHEAT — TOUCHE E
+// ═══════════════════════════════════════════════
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='e'||e.key==='E')document.getElementById('cheat-panel').classList.toggle('show');
+  if(e.key==='Escape'){document.getElementById('cheat-panel').classList.remove('show');closePopup();}
+});
+function closeCheat(){document.getElementById('cheat-panel').classList.remove('show');}
+function cheat(cmd){
+  switch(cmd){
+    case 'z1k':   addZ(1000);   notif('💀 +1 000Z!'); break;
+    case 'z10k':  addZ(10000);  notif('💀 +10 000Z!'); break;
+    case 'z100k': addZ(100000); notif('💀 +100 000Z!'); break;
+    case 'zmax':  addZ(1000000);notif('💀 +1 000 000Z 🤑'); break;
+    case 'unlockall': LEVELS.forEach(lv=>S.unlocked.add(lv.id));buildList();notif('💀 Tous niveaux débloqués!'); break;
+    case 'maxlvl': S.pLvl=99;S.xp=95;document.getElementById('xp-fill').style.width='95%';document.getElementById('xp-txt').textContent='95/100';notif('💀 Niveau 99!'); break;
+    case 'allboosts': S.boostX2=true;S.boostXP=true;S.hasAutoclick=true;S.hasSkin=true;S.hasLuck=true;notif('💀 Tous les boosts!'); break;
+    case 'incomex10': S.passiveIncome*=10;notif(`💀 Revenu x10 = ${S.passiveIncome}/s!`);updateUI(); break;
+    case 'killboss': S.boss.hp=0;S.boss.dead=true;addZ(50000);notif('💀 Boss tué! +50 000Z!');if(S.curLevel===7)renderBoss(); break;
+    case 'reset': if(confirm('⚠️ Reset complet?'))location.reload(); break;
+  }
+  updateUI();
+  if(['z10k','z100k','zmax','killboss'].includes(cmd)){closeCheat();openPopup(S.zyros);}
+}
+
+// ═══════════════════════════════════════════════
+// BACKGROUND
+// ═══════════════════════════════════════════════
+function initBG(){
+  const cv=document.getElementById('bg-canvas'),ctx=cv.getContext('2d');
+  const resize=()=>{cv.width=window.innerWidth;cv.height=window.innerHeight;};resize();window.addEventListener('resize',resize);
+  const stars=Array.from({length:95},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:Math.random()*1.1+.2,vy:Math.random()*.22+.04,o:Math.random()*.38+.08}));
+  const coins=Array.from({length:6},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,vy:-(Math.random()*.3+.12),o:Math.random()*.1+.03,sz:Math.random()*16+7}));
+  function draw(){ctx.clearRect(0,0,cv.width,cv.height);ctx.strokeStyle='rgba(0,255,179,0.022)';ctx.lineWidth=1;for(let x=0;x<cv.width;x+=88){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,cv.height);ctx.stroke();}for(let y=0;y<cv.height;y+=88){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(cv.width,y);ctx.stroke();}stars.forEach(s=>{s.y+=s.vy;if(s.y>cv.height){s.y=0;s.x=Math.random()*cv.width;}ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(0,255,179,${s.o})`;ctx.fill();});coins.forEach(c=>{c.y+=c.vy;if(c.y<-35){c.y=cv.height+35;c.x=Math.random()*cv.width;}ctx.save();ctx.globalAlpha=c.o;ctx.beginPath();ctx.arc(c.x,c.y,c.sz,0,Math.PI*2);ctx.fillStyle='#00FFB3';ctx.fill();ctx.fillStyle='#000';ctx.font=`bold ${c.sz}px Orbitron,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('Z',c.x,c.y);ctx.restore();});requestAnimationFrame(draw);}draw();
+}
+
+// ═══════════════════════════════════════════════
+// LAUNCH
+// ═══════════════════════════════════════════════
+buildList();selectLv(1);initBG();
+setTimeout(()=>{
+  appendMsg('Bienvenue dans ZyrosWorld! 🪙 Tape des messages pour des Zyros!',false,0,'ZyroBot','🤖');
+  setTimeout(()=>appendMsg('Psst... appuie sur [E] pour un secret 👀 — 18 niveaux à débloquer!',false,0,'Shadow99','🦊'),1200);
+},300);
+S.lastPopupTime=Date.now();updateUI();
+</script>
+</body>
+</html>
